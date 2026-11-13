@@ -1,10 +1,10 @@
 # Barangay Relief Notification System
 
-Project plan for Option 2: Build a Publish-Subscribe Messaging System.
+Initial implementation for Option 2: Build a Publish-Subscribe Messaging System.
 
-This project will use Python to send relief operation announcements to residents in Iloilo City. Residents can subscribe to their barangay's topic to receive updates about relief distribution schedules, pickup locations, and other announcements. They can also subscribe to other barangays if they want to receive those updates.
+This project uses Python to send relief operation announcements to residents in Iloilo City. Residents can subscribe to their barangay's topic to receive updates about relief distribution schedules, pickup locations, and other announcements. They can also subscribe to other barangays if they want to receive those updates.
 
-The repository is still at the planning stage. The features and commands below describe the proposed implementation.
+This first version is a terminal application with a concurrent TCP broker and SQLite persistence. Comments in the source explain the protocol, queue lifecycle, and acknowledgment handling to guide future revisions.
 
 ## Scenario
 
@@ -48,7 +48,7 @@ Barangay Relief Coordinator --------/     |
 
 This gives at-least-once delivery: a message may arrive more than once if an acknowledgment is lost. Each message will have an ID so subscribers can recognize duplicates. Delivery applies to messages accepted by the broker while the subscriber has a registered subscription; subscribing later does not fetch older announcements.
 
-## Planned implementation
+## Implementation
 
 - Python broker, publisher client, and subscriber client in separate files.
 - Socket connections with JSON messages for publishing, subscribing, delivery, and acknowledgments.
@@ -58,17 +58,17 @@ This gives at-least-once delivery: a message may arrive more than once if an ack
 
 We will use topic-based filtering because announcements are grouped by barangay. Content-based filtering could support more specific rules, such as receiving only food distribution announcements, but would require checking message fields against each subscriber's rules. The design document will explain this trade-off with reference to Chapter 6.3.
 
-## Setup and run (planned)
+## Setup and run
 
-These commands are placeholders until the Python files are added. Run them from the project folder, with each client in a separate terminal.
+Run these commands from the project folder, with each client in a separate terminal. No third-party packages are needed.
 
-1. Install Python 3 and check that it is available:
+1. Install Python 3.10 or later and check that it is available:
 
    ```bash
    python --version
    ```
 
-2. Install dependencies once `requirements.txt` is added:
+2. Optionally check the dependency file (it contains no external dependencies):
 
    ```bash
    python -m pip install -r requirements.txt
@@ -95,5 +95,40 @@ These commands are placeholders until the Python files are added. Run them from 
    python publisher.py --name "Barangay Relief Coordinator"
    ```
 
-The publisher client is planned to prompt for a topic and announcement. Connection settings and final command options will be documented after implementation.
+The publisher prompts for an exact topic name and announcement. Leave the topic blank to exit. You can also publish a single announcement:
+
+```bash
+python publisher.py --name "Iloilo City Relief Operations Team" --topic "Brgy. Tabuc Suba" --message "Relief distribution at the barangay hall tomorrow at 9 AM."
+```
+
+The default address is `127.0.0.1:8765`. All programs accept `--host` and `--port`. For a classroom LAN demo, start the broker with `--host 0.0.0.0` and point clients at the broker computer's LAN IP address. The broker accepts `--database path/to/file.db`; its default is `relief.db` in the current directory.
+
+## Offline delivery demo
+
+1. Start the broker and the three example subscribers above. Wait for their connected messages.
+2. Publish to `Brgy. Tabuc Suba`. Only A and C receive it.
+3. Stop A with Ctrl+C, then publish another announcement to that topic.
+4. Optionally stop and restart the broker using the same database file.
+5. Restart A with the same `--id`. A receives its queued announcement and acknowledges it automatically.
+
+Subscriptions persist and are additive: reconnecting with extra `--topic` options adds subscriptions, and omitting them resumes the saved subscriptions. Topic names are case-sensitive, and any nonempty topic name is accepted. A second simultaneous connection using the same subscriber ID is rejected. Subscribers retry connection failures every three seconds.
+
+Messages are acknowledged after the subscriber prints them. Display is not proof that a person read the announcement. An interrupted acknowledgment can cause a duplicate with the same message ID; this version displays that ID but does not suppress duplicates. Messages remain queued until acknowledgment, without an expiry period. Retrying a publish after losing its acceptance response may create a second message with a new ID.
+
+## Source guide and verification
+
+| File | Purpose |
+| --- | --- |
+| `broker.py` | Runs concurrent client sessions with asyncio, validates roles, and delivers queued messages. |
+| `storage.py` | Stores subscriptions and durable queues in SQLite transactions. |
+| `protocol.py` | Encodes and validates newline-delimited JSON frames, limited to 64 KiB. |
+| `publisher.py` | Provides interactive and single-announcement publishing. |
+| `subscriber.py` | Registers topics, displays deliveries, acknowledges, and reconnects. |
+| `tests/test_system.py` | Tests routing, persistence, replay, acknowledgments, and protocol rejection. |
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+This is a classroom prototype. It has no authentication, encryption, unsubscribe command, GUI, or SMS delivery. Subscriber IDs identify queues rather than authenticated users. Use only a trusted local demo network. SQLite operations run on the broker's event-loop thread, which keeps queue transactions straightforward for this initial small-scale system.
 
