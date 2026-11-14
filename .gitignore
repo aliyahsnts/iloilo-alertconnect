@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+relief.db
+relief.db-*
