@@ -80,15 +80,7 @@ Run these commands from the project folder, with each client in a separate termi
    python broker.py
    ```
 
-4. Start subscriber clients:
-
-   ```bash
-   python subscriber.py --id subscriber-a --topic "Brgy. Tabuc Suba"
-   python subscriber.py --id subscriber-b --topic "Brgy. Calaparan"
-   python subscriber.py --id subscriber-c --topic "Brgy. San Juan" --topic "Brgy. Tabuc Suba"
-   ```
-
-5. Start the two publisher clients:
+4. Start the two publisher clients:
 
    ```bash
    python publisher.py --name "Iloilo City Relief Operations Team"
@@ -103,17 +95,13 @@ python publisher.py --name "Iloilo City Relief Operations Team" --topic "Brgy. T
 
 The default address is `127.0.0.1:8765`. All programs accept `--host` and `--port`. For a classroom LAN demo, start the broker with `--host 0.0.0.0` and point clients at the broker computer's LAN IP address. The broker accepts `--database path/to/file.db`; its default is `relief.db` in the current directory.
 
-## Offline delivery demo
+## Subscriber behavior
 
-1. Start the broker and the three example subscribers above. Wait for their connected messages.
-2. Publish to `Brgy. Tabuc Suba`. Only A and C receive it.
-3. Stop A with Ctrl+C, then publish another announcement to that topic.
-4. Optionally stop and restart the broker using the same database file.
-5. Restart A with the same `--id`. A receives its queued announcement and acknowledges it automatically.
+The subscriber client is a Python module for the planned resident app. The tests below exercise topic routing and offline delivery.
 
-Subscriptions persist and are additive: reconnecting with extra `--topic` options adds subscriptions, and omitting them resumes the saved subscriptions. Topic names are case-sensitive, and any nonempty topic name is accepted. A second simultaneous connection using the same subscriber ID is rejected. Subscribers retry connection failures every three seconds.
+Subscriptions persist and are additive. Reconnecting with extra topics adds subscriptions, and omitting topics resumes the saved subscriptions. Topic names are case-sensitive, and any nonempty topic name is accepted. A second simultaneous connection using the same subscriber ID is rejected.
 
-Messages are acknowledged after the subscriber prints them. Display is not proof that a person read the announcement. An interrupted acknowledgment can cause a duplicate with the same message ID; this version displays that ID but does not suppress duplicates. Messages remain queued until acknowledgment, without an expiry period. Retrying a publish after losing its acceptance response may create a second message with a new ID.
+The client acknowledges messages after the announcement callback succeeds. An interrupted acknowledgment can cause a duplicate with the same message ID. Messages remain queued until acknowledgment, without an expiry period. Retrying a publish after losing its acceptance response may create a second message with a new ID.
 
 ## Source guide and verification
 
@@ -123,7 +111,7 @@ Messages are acknowledged after the subscriber prints them. Display is not proof
 | `storage.py` | Stores subscriptions and durable queues in SQLite transactions. |
 | `protocol.py` | Encodes and validates newline-delimited JSON frames, limited to 64 KiB. |
 | `publisher.py` | Provides interactive and single-announcement publishing. |
-| `subscriber.py` | Registers topics, displays deliveries, acknowledges, and reconnects. |
+| `subscriber/subscriber_client.py` | Registers topics, passes announcements to a callback, and acknowledges deliveries. |
 | `tests/test_system.py` | Tests routing, persistence, replay, acknowledgments, and protocol rejection. |
 
 ```bash
