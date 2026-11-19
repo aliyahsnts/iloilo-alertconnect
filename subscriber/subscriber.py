@@ -1,28 +1,23 @@
 """Receive announcements with a stable ID; reconnect to collect queued updates."""
 
 import argparse
-import socket
 import time
 
-from protocol import DEFAULT_HOST, DEFAULT_PORT, encode, receive
+from shared.protocol import DEFAULT_HOST, DEFAULT_PORT
+from subscriber.subscriber_client import listen_for_announcements
 
 
-def listen(args):
-    with socket.create_connection((args.host, args.port), timeout=10) as sock:
-        sock.settimeout(None)  # An idle subscriber may wait indefinitely.
-        with sock.makefile("rb") as stream:
-            sock.sendall(encode({"type": "hello", "role": "subscriber",
-                                 "subscriber_id": args.id, "topics": args.topic}))
-            receive(stream)
-            print(f"Connected as {args.id}. Waiting for announcements...", flush=True)
-            while True:
-                message = receive(stream)
-                # ACK only after displaying the announcement. If disconnected
-                # before ACK, this message can appear again with the same ID.
-                print(f"\n[{message['created_at']}] {message['topic']}\n"
-                      f"From: {message['publisher']}\n{message['body']}\n"
-                      f"Message ID: {message['message_id']}", flush=True)
-                sock.sendall(encode({"type": "ack", "message_id": message["message_id"]}))
+def show_connected(subscriber_id):
+    print(f"Connected as {subscriber_id}. Waiting for announcements...", flush=True)
+
+
+def show_announcement(message):
+    print(
+        f"\n[{message['created_at']}] {message['topic']}\n"
+        f"From: {message['publisher']}\n{message['body']}\n"
+        f"Message ID: {message['message_id']}",
+        flush=True,
+    )
 
 
 def main():
@@ -34,8 +29,15 @@ def main():
     args = parser.parse_args()
     while True:
         try:
-            listen(args)
-        except (OSError, ConnectionError) as error:
+            listen_for_announcements(
+                args.host,
+                args.port,
+                args.id,
+                args.topic,
+                on_connected=show_connected,
+                on_announcement=show_announcement,
+            )
+        except OSError as error:
             print(f"Connection lost: {error}. Retrying in 3 seconds...", flush=True)
             time.sleep(3)
 
