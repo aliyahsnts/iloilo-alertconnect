@@ -10,7 +10,7 @@ def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected,
     with socket.create_connection((host, port), timeout=10) as sock:
         with sock.makefile("rb") as stream:
             sock.sendall(encode({
-                "type": "hello",
+                "type": "HELLO",
                 "role": "subscriber",
                 "subscriber_id": subscriber_id,
                 "topics": topics,

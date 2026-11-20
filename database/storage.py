@@ -4,7 +4,6 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 
-
 class Storage:
     def __init__(self, path):
         # Only the broker's event-loop thread accesses this connection.
