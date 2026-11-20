@@ -2,7 +2,7 @@
 
 import socket
 
-from shared.protocol import encode, receive, required_text
+from protocol import encode, receive, required_text
 
 def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected, on_announcement):
     """Register topics and acknowledge each announcement after its callback succeeds."""
