@@ -8,7 +8,11 @@ from shared.protocol import encode, receive, required_text
 def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected, on_announcement):
     """Register topics and acknowledge each announcement after its callback succeeds."""
     with socket.create_connection((host, port), timeout=10) as sock:
+        # TCP carries a byte stream. The shared protocol marshals each packet
+        # as one complete JSON line (Coulouris et al., 2012, §§4.2–4.3).
         with sock.makefile("rb") as stream:
+            # This ID selects the same durable subscription on reconnect.
+            # The running broker uses lowercase packet types and message_id.
             sock.sendall(encode({
                 "type": "hello",
                 "role": "subscriber",
@@ -25,5 +29,7 @@ def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected,
                 if message.get("type") != "message":
                     raise ValueError("Expected an announcement from the broker")
                 message_id = required_text(message, "message_id")
+                # The resident app commits to its inbox before returning here.
+                # A replay still gets an ACK even if it adds no new inbox row.
                 on_announcement(message)
                 sock.sendall(encode({"type": "ack", "message_id": message_id}))
