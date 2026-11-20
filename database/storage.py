@@ -39,6 +39,13 @@ class Storage:
                 [(subscriber_id, topic) for topic in topics],
             )
 
+    def unsubscribe(self, subscriber_id, topic):
+        with self.db:
+            self.db.execute(
+                "DELETE FROM subscriptions WHERE subscriber_id = ? AND topic = ?",
+                (subscriber_id, topic),
+            )
+
     def publish(self, topic, publisher, body):
         message_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
