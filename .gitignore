@@ -2,3 +2,5 @@ __pycache__/
 *.py[cod]
 relief.db
 relief.db-*
+resident_notifications.db
+resident_notifications.db-*

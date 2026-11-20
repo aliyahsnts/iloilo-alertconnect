@@ -1,1 +1,2 @@
-# Python 3.10+; all dependencies are included in the Python standard library.
+# Desktop resident dashboard
+customtkinter>=5.2,<6
