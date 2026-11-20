@@ -22,8 +22,12 @@ def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected,
             on_connected(subscriber_id)
             while True:
                 message = receive(stream)
-                if message.get("type") != "ACT_OK":
+                if message.get("type") == "ACK_OK":
+                    continue  # broker confirming the ACK
+                if message.get("type") != "MESSAGE":
                     raise ValueError("Expected an announcement from the broker")
                 message_id = required_text(message, "message_id")
-                on_announcement(message)
+                if message_id not in seen:
+                    on_announcement(message)
+                    seen.add(message_id)
                 sock.sendall(encode({"type": "ACK", "message_id": message_id}))
