@@ -8,11 +8,10 @@ from threading import Thread
 
 import customtkinter as ctk
 
-from shared.protocol import DEFAULT_HOST, DEFAULT_PORT
-from subscriber.notification_manager import get_notifications, open_inbox, save_notification
-from subscriber.subscriber_client import listen_for_announcements
-from subscriber.subscription_preferences import PROFILES, TOPICS, build_topic_filters
-
+from protocol import DEFAULT_HOST, DEFAULT_PORT
+from notification_manager import get_notifications, open_inbox, save_notification
+from subscriber import listen_for_announcements
+from subscription_preferences import PROFILES, TOPICS, build_topic_filters
 
 class ResidentApp(ctk.CTk):
     def __init__(self, args):

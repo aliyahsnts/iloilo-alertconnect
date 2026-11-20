@@ -2,8 +2,7 @@
 
 import sqlite3
 
-from shared.protocol import required_text
-
+from protocol import required_text
 
 def open_inbox(path):
     connection = sqlite3.connect(path)

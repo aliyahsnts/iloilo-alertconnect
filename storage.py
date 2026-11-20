@@ -4,7 +4,6 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 
-
 class Storage:
     def __init__(self, path):
         # Only the broker's event-loop thread accesses this connection.
@@ -37,6 +36,13 @@ class Storage:
             self.db.executemany(
                 "INSERT OR IGNORE INTO subscriptions VALUES (?, ?)",
                 [(subscriber_id, topic) for topic in topics],
+            )
+
+    def unsubscribe(self, subscriber_id, topic):
+        with self.db:
+            self.db.execute(
+                "DELETE FROM subscriptions WHERE subscriber_id = ? AND topic = ?",
+                (subscriber_id, topic),
             )
 
     def publish(self, topic, publisher, body):
