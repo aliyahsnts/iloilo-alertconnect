@@ -4,3 +4,4 @@ relief.db
 relief.db-*
 resident_notifications.db
 resident_notifications.db-*
+*.db

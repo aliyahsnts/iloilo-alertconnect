@@ -11,7 +11,6 @@ def listen_for_announcements(host, port, subscriber_id, topics, *, on_connected,
         # as one complete JSON line (Coulouris et al., 2012, §§4.2–4.3).
         with sock.makefile("rb") as stream:
             # This ID selects the same durable subscription on reconnect.
-            # The running broker uses lowercase packet types and message_id.
             sock.sendall(encode({
                 "type": "HELLO",
                 "role": "subscriber",
