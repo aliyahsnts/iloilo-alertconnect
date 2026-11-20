@@ -36,6 +36,6 @@ def receive(stream):
     if not frame:
         raise ConnectionError("Broker closed the connection")
     message = decode(frame)
-    if message.get("type") == "error":
+    if message.get("type") == "ERROR":
         raise ValueError(message["detail"])
     return message

@@ -1,0 +1,137 @@
+# broker.py 
+# this file contains the code for the topic-based message broker. it observes at-least-once delivery (a message stays in storage until the subscirber ACKs it, and unacknowledge msgs are re-sent every RETRY_SECONDS).
+
+# import dependencies
+import asyncio
+
+from protocol import DEFAULT_HOST, DEFAULT_PORT, MAX_FRAME_BYTES, decode, encode, required_text
+from storage import Storage
+
+RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
+
+storage = Storage("broker.db")
+online = {}  # subscriber_id -> writer, for subscribers connected right now
+sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
+
+# ======= main functions =======================================
+
+# send - send message
+async def send(writer, message):
+    writer.write(encode(message))
+    await writer.drain()
+
+# notify - push every queued message this subscriber has not yet been sent
+async def notify(subscriber_id):
+    writer = online.get(subscriber_id)
+    if writer is None:
+        return  # offline (messages stay queued in storage)
+    already_sent = sent.setdefault(subscriber_id, set())
+    try:
+        for message in storage.pending(subscriber_id):
+            if message["message_id"] not in already_sent:
+                await send(writer, {"type": "MESSAGE", **message})
+                already_sent.add(message["message_id"])
+    except OSError:
+        pass  # connection died. the handler's cleanup will remove it
+
+
+# retry - forget what was sent, so anything still unacknowledged goes out again
+async def retry_loop():
+    while True:
+        await asyncio.sleep(RETRY_SECONDS)
+        sent.clear()
+        for subscriber_id in list(online):
+            await notify(subscriber_id)
+
+# process - handle one command. returns the subscriber_id once a subscriber says HELLO
+async def process(command, writer, session):
+    kind = str(command.get("type", "")).upper()
+
+    if kind == "HELLO":
+        role = command.get("role")
+        if role == "publisher":
+            session["role"] = "publisher"
+            session["name"] = required_text(command, "name")
+        elif role == "subscriber":
+            subscriber_id = required_text(command, "subscriber_id")
+            topics = command.get("topics")
+            if not isinstance(topics, list) or not all(
+                isinstance(t, str) and t.strip() for t in topics
+            ):
+                raise ValueError("topics must be a list of nonempty text")
+            storage.subscribe(subscriber_id, [t.strip() for t in topics])
+            session["role"] = "subscriber"
+            session["id"] = subscriber_id
+            online[subscriber_id] = writer
+            sent.pop(subscriber_id, None)  # new connection: resend everything unacked
+        else:
+            raise ValueError("role must be publisher or subscriber")
+        await send(writer, {"type": "READY"})
+        if session["role"] == "subscriber":
+            await notify(session["id"])
+        return
+
+    if "role" not in session:
+        raise ValueError("Send HELLO first")
+
+    if kind == "PUBLISH":
+        if session["role"] != "publisher":
+            raise ValueError("Only publishers can publish")
+        topic = required_text(command, "topic")
+        body = required_text(command, "body", maximum=1000)
+        message_id, recipients = storage.publish(topic, session["name"], body)
+        await send(writer, {"type": "PUBLISHED", "message_id": message_id,
+                            "recipients": recipients})
+        for subscriber_id in list(online):
+            await notify(subscriber_id)
+
+    elif kind in ("SUBSCRIBE", "UNSUBSCRIBE", "ACK"):
+        if session["role"] != "subscriber":
+            raise ValueError(f"Only subscribers can {kind.lower()}")
+        if kind == "SUBSCRIBE":
+            storage.subscribe(session["id"], [required_text(command, "topic")])
+        elif kind == "UNSUBSCRIBE":
+            storage.unsubscribe(session["id"], required_text(command, "topic"))
+        else:
+            message_id = required_text(command, "message_id")
+            storage.acknowledge(session["id"], message_id)
+            sent.get(session["id"], set()).discard(message_id)
+        await send(writer, {"type": kind + "_OK"})
+
+    else:
+        raise ValueError(f"Unknown command: {kind}")
+
+# one handler runs per connected client
+async def handle_client(reader, writer):
+    session = {}
+    try:
+        while True:
+            try:
+                line = await reader.readline()
+                if not line:
+                    break  # client disconnected
+                await process(decode(line), writer, session)
+            except ValueError as error:  # bad JSON, bad field, too large, etc.
+                await send(writer, {"type": "ERROR", "detail": str(error)})
+    except OSError:
+        pass
+    finally:
+        # only remove this connection, not a newer one with the same ID
+        if session.get("role") == "subscriber" and online.get(session["id"]) is writer:
+            del online[session["id"]]
+        writer.close()
+
+async def main():
+    server = await asyncio.start_server(
+        handle_client, DEFAULT_HOST, DEFAULT_PORT, limit=MAX_FRAME_BYTES + 1
+    )
+    asyncio.create_task(retry_loop())
+    print(f"Broker running at {DEFAULT_HOST}:{DEFAULT_PORT}. Press Ctrl+C to stop.")
+    async with server:
+        await server.serve_forever()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\nBroker stopped.")
