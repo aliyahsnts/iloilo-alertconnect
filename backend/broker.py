@@ -15,6 +15,7 @@ DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
+sending = {}  # message_id -> subscribers reached before the publish reply
 
 # ======= main functions =======================================
 
@@ -26,14 +27,18 @@ async def send(writer, message):
 # notify - push every queued message this subscriber has not yet been sent
 async def notify(subscriber_id):
     writer = online.get(subscriber_id)
-    if writer is None:
+    if writer is None or writer.is_closing():
         return  # offline (messages stay queued in storage)
     already_sent = sent.setdefault(subscriber_id, set())
     try:
         for message in storage.pending(subscriber_id):
-            if message["message_id"] not in already_sent:
+            message_id = message["message_id"]
+            if message_id not in already_sent:
                 await send(writer, {"type": "MESSAGE", **message})
-                already_sent.add(message["message_id"])
+                already_sent.add(message_id)
+                # Any notification pass can send a publication that's still in progress.
+                if message_id in sending:
+                    sending[message_id].add(subscriber_id)
     except OSError:
         pass  # connection died. the handler's cleanup will remove it
 
@@ -83,10 +88,15 @@ async def process(command, writer, session):
         topic = required_text(command, "topic")
         body = required_text(command, "body", maximum=1000)
         message_id, recipients = storage.publish(topic, session["name"], body)
+        # Offline recipients keep their queued copies. Count each successful send once.
+        reached = sending[message_id] = set()
+        try:
+            for subscriber_id in list(online):
+                await notify(subscriber_id)
+        finally:
+            del sending[message_id]
         await send(writer, {"type": "PUBLISHED", "message_id": message_id,
-                            "recipients": recipients})
-        for subscriber_id in list(online):
-            await notify(subscriber_id)
+                            "recipients": recipients, "sent_recipients": len(reached)})
 
     elif kind in ("SUBSCRIBE", "UNSUBSCRIBE", "ACK"):
         if session["role"] != "subscriber":

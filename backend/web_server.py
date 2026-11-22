@@ -71,11 +71,13 @@ def publish(area, topic, title, message, priority):
         sock.sendall(encode({"type": "PUBLISH", "topic": topic, "body": body}))
         reply = receive(stream)
 
+    # The dashboard's "Sent to" count comes from successful broker sends.
+    recipients = reply["sent_recipients"]
     with lock:
         published.insert(0, {"message_id": reply["message_id"], "area": area, "topic": topic,
-                             "body": body, "recipients": reply["recipients"]})
-    log(f"{name} published {topic} to {reply['recipients']} subscriber(s)")
-    return {"message_id": reply["message_id"], "recipients": reply["recipients"]}
+                             "body": body, "recipients": recipients})
+    log(f"{name} published {topic} to {recipients} subscriber(s)")
+    return {"message_id": reply["message_id"], "recipients": recipients}
 
 # ======= resident listeners (one thread each) =======================================
 
@@ -118,7 +120,7 @@ def snapshot():
     queued = {}
     routing = {topic: [] for topic in TOPICS}
     try:
-        db = sqlite3.connect("file:broker.db?mode=ro", uri=True)
+        db = sqlite3.connect(BROKER_DB.as_uri() + "?mode=ro", uri=True)
         queued = dict(db.execute("SELECT subscriber_id, COUNT(*) FROM pending GROUP BY subscriber_id"))
         for topic, subscriber_id in db.execute("SELECT topic, subscriber_id FROM subscriptions"):
             if topic in routing:
