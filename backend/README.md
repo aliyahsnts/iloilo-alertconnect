@@ -106,8 +106,3 @@ If the connection drops, select **Connect** to recover pending notices. The dash
 | `subscriber/subscription_preferences.py` | Defines the exact topic keys for the three profiles.                                         |
 | `subscriber/notification_manager.py`     | Stores and deduplicates notifications in the local SQLite inbox.                             |
 | `tests/test_system.py`                   | Tests routing, persistence, replay, acknowledgments, and protocol rejection.                 |
-
-```powershell
-$env:PYTHONPATH = 'broker;database;shared'
-python -m unittest discover -s tests -v
-```
