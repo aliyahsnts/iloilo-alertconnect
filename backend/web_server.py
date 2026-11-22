@@ -149,6 +149,9 @@ def snapshot():
 class Handler(SimpleHTTPRequestHandler):
     # Serves index.html, the CSS and the JS from this folder, plus two API routes.
 
+    def __init__(self, *args, **kwargs):
+      super().__init__(*args, directory=FRONTEND, **kwargs)
+
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
