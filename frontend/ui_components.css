@@ -82,10 +82,6 @@
   background: var(--broker-log-header);
 }
 
-.load-test-header {
-  background: var(--load-test-header);
-}
-
 .panel-body {
   padding: var(--panel-padding);
 }
@@ -250,12 +246,6 @@ main {
 .residents {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--panel-gap);
-}
-
-.lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--panel-gap);
 }
 
@@ -469,7 +459,7 @@ main {
 .log-box {
   border: 1px solid var(--border-color);
   padding: 10px;
-  height: 250px;
+  height: 320px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -479,13 +469,7 @@ main {
   color: var(--primary-text);
 }
 
-/* Load Testing */
-.utility-text {
-  color: var(--secondary-text);
-  margin: 0 0 12px;
-  font-size: 12px;
-}
-
+/* Notices (publisher form messages) */
 .notice {
   margin: 10px 0 0;
   font-size: 12px;
@@ -496,22 +480,11 @@ main {
   display: none;
 }
 
-.load-actions {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
 /* Responsive Layout */
 @media (max-width: 1050px) {
   .publishers,
   .residents {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .lower-grid {
-    grid-template-columns: 1fr;
   }
 }
 

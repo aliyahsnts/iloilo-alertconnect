@@ -8,17 +8,25 @@ from pathlib import Path
 
 from protocol import DEFAULT_HOST, DEFAULT_PORT, MAX_FRAME_BYTES, decode, encode, required_text
 from storage import Storage
+from subscription_preferences import TOPICS
 
 RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
 DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
+storage.remove_unknown_topics(TOPICS)  # drops old relief.* topic rows from earlier runs
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
 attempts = {}  # (subscriber_id, message_id) -> times pushed, so redeliveries can be logged
 
 # ======= main functions =======================================
+
+# check_topic - the broker only accepts the topics listed in subscription_preferences.py
+def check_topic(topic):
+    if topic not in TOPICS:
+        raise ValueError(f"Unknown topic: {topic}")
+    return topic
 
 # send - send message
 async def send(writer, message):
@@ -73,7 +81,7 @@ async def process(command, writer, session):
                 isinstance(t, str) and t.strip() for t in topics
             ):
                 raise ValueError("topics must be a list of nonempty text")
-            storage.subscribe(subscriber_id, [t.strip() for t in topics])
+            storage.subscribe(subscriber_id, [check_topic(t.strip()) for t in topics])
             session["role"] = "subscriber"
             session["id"] = subscriber_id
             online[subscriber_id] = writer
@@ -91,7 +99,7 @@ async def process(command, writer, session):
     if kind == "PUBLISH":
         if session["role"] != "publisher":
             raise ValueError("Only publishers can publish")
-        topic = required_text(command, "topic")
+        topic = check_topic(required_text(command, "topic"))
         body = required_text(command, "body", maximum=1000)
         message_id, recipients = storage.publish(topic, session["name"], body)
         # Offline recipients keep their queued copies. Count each successful send once.
@@ -108,7 +116,7 @@ async def process(command, writer, session):
         if session["role"] != "subscriber":
             raise ValueError(f"Only subscribers can {kind.lower()}")
         if kind == "SUBSCRIBE":
-            storage.subscribe(session["id"], [required_text(command, "topic")])
+            storage.subscribe(session["id"], [check_topic(required_text(command, "topic"))])
         elif kind == "UNSUBSCRIBE":
             storage.unsubscribe(session["id"], required_text(command, "topic"))
         else:

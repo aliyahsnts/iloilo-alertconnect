@@ -608,61 +608,15 @@
         </div>
       </section>
 
-      <!-- Broker Log and Load Testing -->
-      <div class="lower-grid">
-        <section class="panel">
-          <h2 class="panel-header log-header">Broker Log</h2>
-          <div class="panel-body">
-            <div class="log-box" id="broker-log" role="log">
-              Awaiting broker events.
-            </div>
+      <!-- Broker Log (full width) -->
+      <section class="panel">
+        <h2 class="panel-header log-header">Broker Log</h2>
+        <div class="panel-body">
+          <div class="log-box" id="broker-log" role="log">
+            Awaiting broker events.
           </div>
-        </section>
-
-        <section class="panel">
-          <h2 class="panel-header load-test-header">Load Testing</h2>
-          <div class="panel-body">
-            <p class="utility-text">
-              Load testing is not built yet. These buttons don't do anything.
-            </p>
-            <div class="load-actions">
-              <button class="btn" type="button" data-requires-backend>
-                10 Residents
-              </button>
-              <button class="btn" type="button" data-requires-backend>
-                100 Residents
-              </button>
-              <button class="btn" type="button" data-requires-backend>
-                1,000 Residents
-              </button>
-              <button class="btn" type="button" data-requires-backend>
-                10,000 Residents
-              </button>
-              <button class="btn" type="button" data-requires-backend>
-                Clear
-              </button>
-            </div>
-            <div class="table-wrapper">
-              <table class="data-table small-table">
-                <thead>
-                  <tr>
-                    <th>Residents</th>
-                    <th>Deliveries</th>
-                    <th>Time</th>
-                    <th>Per sec</th>
-                  </tr>
-                </thead>
-                <tbody id="load-test-results">
-                  <tr>
-                    <td colspan="4" class="empty-message">No runs yet.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p class="notice" id="backend-notice"></p>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
     <script>
@@ -782,8 +736,13 @@
         .querySelectorAll("[data-requires-backend]")
         .forEach(function (button) {
           button.addEventListener("click", function () {
-            document.getElementById("backend-notice").textContent =
-              "This feature isn't built yet. No broker action was performed.";
+            const label = button.textContent;
+            button.textContent = "Not built yet";
+            button.disabled = true;
+            setTimeout(function () {
+              button.textContent = label;
+              button.disabled = false;
+            }, 1500);
           });
         });
     </script>

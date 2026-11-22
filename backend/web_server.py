@@ -26,7 +26,7 @@ PRIORITIES = ("CRITICAL", "WARNING", "ADVISORY")
 PUBLISHERS = {
     "jaro": ("Jaro BDRRMC", JARO_TOPICS),
     "lapaz": ("La Paz BDRRMC", LA_PAZ_TOPICS),
-    "citywide": ("Iloilo CDRRMO", TOPICS), #changed to topics since it already contains all five supported topics, so there's no need to list three separate tuples from before
+    "citywide": ("Iloilo CDRRMO", TOPICS), # TOPICS = every alert topic (Jaro, La Paz, citywide)
 }
 
 # resident panel on the dashboard -> subscriber profile
@@ -187,7 +187,7 @@ def snapshot():
 # ======= HTTP =======================================
 
 class Handler(SimpleHTTPRequestHandler):
-    # Serves index.html, the CSS and the JS from this folder, plus two API routes.
+    # Serves index.html, the CSS and the JS from this folder, plus the API routes.
 
     def __init__(self, *args, **kwargs):
       super().__init__(*args, directory=FRONTEND, **kwargs)

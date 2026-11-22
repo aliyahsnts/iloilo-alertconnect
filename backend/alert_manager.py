@@ -1,14 +1,8 @@
-
 """Validates topics and announcement information."""
 
-VALID_TOPICS = {
-    "relief.jaro.tabuc_suba",
-    "alerts.jaro.tabuc_suba",
-    "relief.lapaz.nabitasan",
-    "alerts.lapaz.nabitasan",
-    "alerts.citywide",
-}
+from subscription_preferences import TOPICS
 
+VALID_TOPICS = set(TOPICS)  # one list for the whole project, kept in subscription_preferences.py
 
 def validate_topic(topic):
     """Check whether the topic exists in the approved topic list."""
@@ -52,5 +46,3 @@ def create_announcement(topic, title, message):
     }
 
     return announcement
-
-

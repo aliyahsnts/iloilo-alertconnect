@@ -1,4 +1,4 @@
-"""Publish relief announcements interactively or with --topic and --message."""
+"""Publish alert announcements interactively or with --topic and --message."""
 
 import argparse
 import socket

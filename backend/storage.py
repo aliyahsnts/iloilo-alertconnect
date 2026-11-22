@@ -30,6 +30,14 @@ class Storage:
                 ON pending(subscriber_id, sequence);
         """)
 
+    def remove_unknown_topics(self, valid_topics):
+        """Delete subscriptions and queued copies for topics that no longer exist."""
+        marks = ",".join("?" * len(valid_topics))
+        with self.db:
+            for table in ("subscriptions", "pending"):
+                self.db.execute(f"DELETE FROM {table} WHERE topic NOT IN ({marks})",
+                                tuple(valid_topics))
+
     def subscribe(self, subscriber_id, topics):
         # Reconnecting adds topics; it never erases an existing subscription.
         with self.db:

@@ -1,7 +1,8 @@
 """Default topic subscriptions for the three classroom demo profiles."""
 
-JARO_TOPICS = ("relief.jaro.tabuc_suba", "alerts.jaro.tabuc_suba")
-LA_PAZ_TOPICS = ("relief.lapaz.nabitasan", "alerts.lapaz.nabitasan")
+# Every publisher posts alerts only.
+JARO_TOPICS = ("alerts.jaro.tabuc_suba",)
+LA_PAZ_TOPICS = ("alerts.lapaz.nabitasan",)
 CITYWIDE_TOPICS = ("alerts.citywide",)
 TOPICS = JARO_TOPICS + LA_PAZ_TOPICS + CITYWIDE_TOPICS
 
