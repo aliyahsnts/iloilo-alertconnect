@@ -1,0 +1,60 @@
+
+/* Iloilo ReliefConnect - Theme */
+
+:root {
+    /* Base colors */
+    --page-background: #FFFFFF;
+    --panel-background: #FFFFFF;
+    --primary-text: #222222;
+    --secondary-text: #555555;
+    --border-color: #C8C8C8;
+    --button-background: #E5E5E5;
+    --button-hover-background: #D8D8D8;
+
+    /* Header colors */
+    --main-header: #1E3A5F;
+    --publisher-header: #275D98;
+    --resident-header: #16766E;
+    --monitor-header: #6D4A8D;
+    --broker-log-header: #49515E;
+    --load-test-header: #A45320;
+    --header-text: #FFFFFF;
+    --tagline-text: #DCE7F2;
+
+    /* Alert severity colors */
+    --critical: #B00020;
+    --warning: #F2C200;
+    --advisory: #E5E5E5;
+
+    /* Typography */
+    --font-family: Arial, sans-serif;
+    --font-size: 13px;
+    --header-size: 14px;
+    --title-size: 18px;
+    --small-size: 12px;
+
+    /* Spacing */
+    --panel-padding: 16px;
+    --panel-gap: 20px;
+    --section-gap: 24px;
+    --page-padding: 24px;
+    --field-gap: 12px;
+}
+
+/* Global styles */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--page-background);
+    color: var(--primary-text);
+    font-family: var(--font-family);
+    font-size: var(--font-size);
+    line-height: 1.5;
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
