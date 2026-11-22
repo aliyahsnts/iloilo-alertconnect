@@ -1,8 +1,24 @@
-# Iloilo ReliefConnect: A Publish-Subscribe Barangay Relief Messaging System
+<div align="center">
+  <img src="assets/reliefconnect-logo.png" width="120" alt="Iloilo ReliefConnect Logo">
+
+  <img src="assets/reliefconnect-logo-text.png" width="300" alt="ILOILO RELIEFCONNECT">
+   <div style="height: 8px;"></div>
+
+<b><font size="3">A Publish-Subscribe Barangay Relief & Disaster Alerts System</font></b>
+<br>
+
+   <p><i>Developed for CCS 231 by <b>TESSERA</b></i></p>
+
+[![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff)](#)
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=fff)](#)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=fff)](#)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000)](#)
+
+</div>
+
+---
 
 This project uses Python to send relief operation announcements to residents in Iloilo City. Residents can subscribe to their barangay's topic to receive updates about relief distribution schedules, pickup locations, and other announcements. They can also subscribe to other barangays if they want to receive those updates.
-
-The prototype has a terminal publisher, a CustomTkinter resident dashboard, and a concurrent TCP broker with SQLite persistence.
 
 ## Scenario
 
@@ -105,4 +121,3 @@ If the connection drops, select **Connect** to recover pending notices. The dash
 | `subscriber/subscriber_client.py`        | Registers topics, passes announcements to a callback, and acknowledges deliveries.           |
 | `subscriber/subscription_preferences.py` | Defines the exact topic keys for the three profiles.                                         |
 | `subscriber/notification_manager.py`     | Stores and deduplicates notifications in the local SQLite inbox.                             |
-| `tests/test_system.py`                   | Tests routing, persistence, replay, acknowledgments, and protocol rejection.                 |
