@@ -1,12 +1,10 @@
 <div align="center">
-  <img src="assets/reliefconnect-logo.png" width="120" alt="Iloilo ReliefConnect Logo">
-
-  <img src="assets/reliefconnect-logo-text.png" width="300" alt="ILOILO RELIEFCONNECT">
+   <img src="assets/reliefconnect-logo.png" width="120" alt="Iloilo ReliefConnect Logo">
+   <br>
+   <img src="assets/reliefconnect-logo-text.png" width="300" alt="ILOILO RELIEFCONNECT">
    <div style="height: 8px;"></div>
-
-<b><font size="3">A Publish-Subscribe Barangay Relief & Disaster Alerts System</font></b>
-<br>
-
+   <b><font size="3">A Publish-Subscribe Barangay Relief & Disaster Alerts System</font></b>
+   <br>
    <p><i>Developed for CCS 231 by <b>TESSERA</b></i></p>
 
 [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff)](#)
