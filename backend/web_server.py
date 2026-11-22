@@ -8,10 +8,11 @@ import socket
 import sqlite3
 import threading
 import time
+
 from collections import deque
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
+from pathlib import Path
 from protocol import DEFAULT_HOST, DEFAULT_PORT, encode, receive
 from subscription_preferences import CITYWIDE_TOPICS, JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
 
