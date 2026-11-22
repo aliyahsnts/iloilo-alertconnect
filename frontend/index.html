@@ -63,8 +63,8 @@
                 <div class="form-group">
                   <label for="jaro-category">Category</label>
                   <select id="jaro-category" name="topic" class="form-control">
+                    <!--Removed Relief option for Jaro-->
                     <option value="alerts.jaro.tabuc_suba">Alerts</option>
-                    <option value="relief.jaro.tabuc_suba">Relief</option>
                   </select>
                 </div>
               </div>
@@ -103,34 +103,6 @@
                   placeholder="Message to residents"
                   required
                 ></textarea>
-              </div>
-
-              <!-- Not supported by the broker yet, so these are disabled. -->
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="jaro-expires">Expires (not available yet)</label>
-                  <select
-                    id="jaro-expires"
-                    name="expires"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="never">Never</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="jaro-supersedes"
-                    >Supersedes (not available yet)</label
-                  >
-                  <select
-                    id="jaro-supersedes"
-                    name="supersedes"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="">None</option>
-                  </select>
-                </div>
               </div>
 
               <div class="actions">
@@ -194,8 +166,8 @@
                 <div class="form-group">
                   <label for="lapaz-category">Category</label>
                   <select id="lapaz-category" name="topic" class="form-control">
+                    <!--Removed Relief option for La Paz-->
                     <option value="alerts.lapaz.nabitasan">Alerts</option>
-                    <option value="relief.lapaz.nabitasan">Relief</option>
                   </select>
                 </div>
               </div>
@@ -238,34 +210,6 @@
                   placeholder="Message to residents"
                   required
                 ></textarea>
-              </div>
-
-              <!-- Not supported by the broker yet, so these are disabled. -->
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="lapaz-expires">Expires (not available yet)</label>
-                  <select
-                    id="lapaz-expires"
-                    name="expires"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="never">Never</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="lapaz-supersedes"
-                    >Supersedes (not available yet)</label
-                  >
-                  <select
-                    id="lapaz-supersedes"
-                    name="supersedes"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="">None</option>
-                  </select>
-                </div>
               </div>
 
               <div class="actions">
@@ -383,36 +327,6 @@
                   placeholder="Message to residents"
                   required
                 ></textarea>
-              </div>
-
-              <!-- Not supported by the broker yet, so these are disabled. -->
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="citywide-expires"
-                    >Expires (not available yet)</label
-                  >
-                  <select
-                    id="citywide-expires"
-                    name="expires"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="never">Never</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="citywide-supersedes"
-                    >Supersedes (not available yet)</label
-                  >
-                  <select
-                    id="citywide-supersedes"
-                    name="supersedes"
-                    class="form-control"
-                    disabled
-                  >
-                    <option value="">None</option>
-                  </select>
-                </div>
               </div>
 
               <div class="actions">
@@ -759,17 +673,11 @@
         citywide: "Iloilo City",
       };
 
-      // Available topics for each area
+      // Available topics for each area, removed relief option for Iloilo CDRRMO
       const AREA_TOPICS = {
         citywide: [{ value: "alerts.citywide", label: "Alerts" }],
-        jaro: [
-          { value: "alerts.jaro.tabuc_suba", label: "Alerts" },
-          { value: "relief.jaro.tabuc_suba", label: "Relief" },
-        ],
-        lapaz: [
-          { value: "alerts.lapaz.nabitasan", label: "Alerts" },
-          { value: "relief.lapaz.nabitasan", label: "Relief" },
-        ],
+        jaro: [{ value: "alerts.jaro.tabuc_suba", label: "Alerts" }],
+        lapaz: [{ value: "alerts.lapaz.nabitasan", label: "Alerts" }],
       };
 
       // Update Citywide publisher's category options when the area changes
