@@ -5,7 +5,7 @@
    <div style="height: 8px;"></div>
    <b><font size="3">A Publish-Subscribe Barangay Relief & Disaster Alerts System</font></b>
    <br>
-   <p><i>Developed for CCS 231 by <b>TESSERA</b></i></p>
+   <p><i>Developed for CCS 231 - Final Project by <b>TESSERA</b></i></p>
 
 [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff)](#)
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=fff)](#)
