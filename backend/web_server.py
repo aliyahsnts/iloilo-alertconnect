@@ -16,6 +16,9 @@ from protocol import DEFAULT_HOST, DEFAULT_PORT, encode, receive
 from subscription_preferences import CITYWIDE_TOPICS, JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
 
 HTTP_PORT = 8000
+BACKEND = Path(__file__).resolve().parent         
+FRONTEND = BACKEND.parent / "frontend"            
+BROKER_DB = BACKEND.parent / "database" / "broker.db"         
 PRIORITIES = ("CRITICAL", "WARNING", "ADVISORY")
 
 # publisher key -> (name shown to residents, topics it is allowed to publish to)

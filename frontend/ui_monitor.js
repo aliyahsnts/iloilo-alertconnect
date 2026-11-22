@@ -1,66 +1,193 @@
-
 /* Iloilo ReliefConnect - Broker Monitoring */
+// Asks web_server.py for the latest broker data every 3 seconds and fills in the dashboard.
 
-// 1. Match the HTML element IDs with the backend data names.
-const monitorFields = {
-    "online-clients": "online_clients",
-    "disconnected-clients": "disconnected_clients",
-    "queued-messages": "queued_messages",
-    "published-messages": "published_messages",
-    "delivered-messages": "delivered_messages",
-    "ack-rate": "ack_rate",
-    "delivery-latency": "delivery_latency",
-    "duplicates-dropped": "duplicates_dropped",
-    "failed-deliveries": "failed_deliveries",
-    "rejected-publications": "rejected_publications",
-    "read-confirmations": "read_confirmations",
-    "broker-uptime": "broker_uptime"
+// Resident panel -> subscriber ID used by web_server.py
+const SUBSCRIBERS = {
+  a: "web-jaro-resident",
+  b: "web-la-paz-resident",
+  c: "web-city-volunteer",
 };
 
-// 2. Display the broker information on the dashboard.
+const PUBLISHER_AREAS = ["jaro", "lapaz", "citywide"];
+
+// 1. Match the HTML element IDs with the backend data names.
+//    Fields the backend doesn't send yet just stay as "—".
+const monitorFields = {
+  "online-clients": "online_clients",
+  "disconnected-clients": "disconnected_clients",
+  "queued-messages": "queued_messages",
+  "published-messages": "published_messages",
+  "delivered-messages": "delivered_messages",
+  "ack-rate": "ack_rate",
+  "delivery-latency": "delivery_latency",
+  "duplicates-dropped": "duplicates_dropped",
+  "failed-deliveries": "failed_deliveries",
+  "rejected-publications": "rejected_publications",
+  "read-confirmations": "read_confirmations",
+  "broker-uptime": "broker_uptime",
+};
+
+// Helpers. textContent is used everywhere so alert text can't inject HTML.
+function setText(id, value) {
+  document.getElementById(id).textContent = value;
+}
+
+function addRow(tbody, values) {
+  const row = tbody.insertRow();
+  for (const value of values) {
+    row.insertCell().textContent = value;
+  }
+}
+
+function showEmptyRow(tbody, columns, text) {
+  tbody.innerHTML = "";
+  const cell = tbody.insertRow().insertCell();
+  cell.colSpan = columns;
+  cell.className = "empty-message";
+  cell.textContent = text;
+}
+
+// The server builds bodies as "[WARNING] Title\n\nMessage", so split them back apart.
+function splitBody(body) {
+  const match = body.match(/^\[(\w+)\] (.*)\n\n([\s\S]*)$/);
+  if (!match) {
+    return { priority: "", title: body, message: "" };
+  }
+  return { priority: match[1], title: match[2], message: match[3] };
+}
+
+// 2. Published Alerts table under each publisher.
+function displayPublications(publications) {
+  for (const area of PUBLISHER_AREAS) {
+    const mine = publications.filter((p) => p.area === area);
+    const tbody = document.getElementById(area + "-published");
+    setText(area + "-published-count", mine.length);
+
+    if (mine.length === 0) {
+      showEmptyRow(tbody, 3, "No alerts published yet.");
+      continue;
+    }
+    tbody.innerHTML = "";
+    for (const p of mine) {
+      addRow(tbody, [
+        p.message_id.slice(0, 8),
+        splitBody(p.body).title,
+        "Sent to " + p.recipients,
+      ]);
+    }
+  }
+}
+
+// 3. One notification card in a resident's inbox.
+function notificationCard(message) {
+  const { priority, title, message: text } = splitBody(message.body);
+
+  const card = document.createElement("article");
+  card.className = "notification";
+  card.innerHTML =
+    '<div class="notification-top"><span class="severity"></span><strong></strong></div>' +
+    "<p></p><small></small>";
+
+  const badge = card.querySelector(".severity");
+  if (priority) {
+    badge.textContent = priority;
+    badge.classList.add(priority.toLowerCase());
+  } else {
+    badge.remove();
+  }
+  card.querySelector("strong").textContent = title;
+  card.querySelector("p").textContent = text;
+  card.querySelector("small").textContent =
+    message.publisher +
+    " · " +
+    message.topic +
+    " · " +
+    new Date(message.created_at).toLocaleTimeString();
+  return card;
+}
+
+// 4. Resident panels: status, counts, subscribed topics and inbox.
+function displayResidents(data) {
+  for (const [key, subscriberId] of Object.entries(SUBSCRIBERS)) {
+    const messages = data.inbox[key];
+
+    setText(
+      `resident-${key}-status`,
+      data.subscribers[key] ? "Online" : "Offline",
+    );
+    setText(`resident-${key}-received`, messages.length);
+    setText(`resident-${key}-queued`, data.queued_by_subscriber[key]);
+
+    // Subscribed topics come from the broker's routing table.
+    const chips = document.getElementById(`resident-${key}-topics`);
+    chips.innerHTML = "";
+    for (const [topic, subscribers] of Object.entries(data.routing)) {
+      if (subscribers.includes(subscriberId)) {
+        const chip = document.createElement("span");
+        chip.className = "subscription-chip";
+        chip.textContent = topic;
+        chips.append(chip);
+      }
+    }
+
+    // Redraw the inbox but keep the scroll position.
+    const inbox = document.getElementById(`resident-${key}-notifications`);
+    const scroll = inbox.scrollTop;
+    inbox.innerHTML = "";
+    if (messages.length === 0) {
+      inbox.innerHTML = '<p class="inbox-empty">No notifications yet.</p>';
+    }
+    for (const message of messages) {
+      inbox.append(notificationCard(message));
+    }
+    inbox.scrollTop = scroll;
+  }
+}
+
+// 5. Routing table: which resident is subscribed to each topic.
+function displayRouting(routing) {
+  const tbody = document.getElementById("routing-table");
+  tbody.innerHTML = "";
+  for (const [topic, subscribers] of Object.entries(routing)) {
+    addRow(tbody, [
+      topic,
+      ...Object.values(SUBSCRIBERS).map((id) =>
+        subscribers.includes(id) ? "✓" : "",
+      ),
+    ]);
+  }
+}
+
+// 6. Display everything the backend sent.
 function displayMonitor(data) {
+  setText("broker-status", "Broker: " + (data.running ? "Running" : "Stopped"));
 
-    // Update the broker connection status.
-    document.getElementById("broker-status").textContent =
-        "Broker: " + (data.running ? "Running" : "Stopped");
-
-    // Update the delivery statistics.
-    for (const [elementId, field] of Object.entries(monitorFields)) {
-        if (data[field] !== undefined && data[field] !== null) {
-            document.getElementById(elementId).textContent = data[field];
-        }
+  for (const [elementId, field] of Object.entries(monitorFields)) {
+    if (data[field] !== undefined && data[field] !== null) {
+      setText(elementId, data[field]);
     }
+  }
 
-    // Update the broker logs.
-    if (Array.isArray(data.logs)) {
-        document.getElementById("broker-log").textContent =
-            data.logs.join("\n") || "No broker events yet.";
-    }
+  displayPublications(data.publications);
+  displayResidents(data);
+  displayRouting(data.routing);
+
+  setText("broker-log", data.logs.join("\n") || "No broker events yet.");
 }
 
-// 3. Request monitoring information from the Python web server.
+// 7. Request monitoring information from the Python web server.
 async function refreshMonitor() {
-    try {
-        const response = await fetch("/api/monitor");
-
-        if (!response.ok) {
-            throw new Error("Monitoring API unavailable");
-        }
-
-        const data = await response.json();
-
-        // Display the information received.
-        displayMonitor(data);
-
-    } catch (error) {
-        // Show this if the monitoring API is unavailable.
-        document.getElementById("broker-status").textContent =
-            "Broker: Monitoring API unavailable";
+  try {
+    const response = await fetch("/api/monitor");
+    if (!response.ok) {
+      throw new Error("Monitoring API unavailable");
     }
+    displayMonitor(await response.json());
+  } catch (error) {
+    setText("broker-status", "Broker: Monitoring API unavailable");
+  }
 }
 
-// 4. Get monitoring data when the page opens.
+// 8. Get monitoring data when the page opens, then every 3 seconds.
 refreshMonitor();
-
-// 5. Refresh the monitoring information every 3 seconds.
 setInterval(refreshMonitor, 3000);

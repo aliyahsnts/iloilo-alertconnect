@@ -4,12 +4,15 @@
 # import dependencies
 import asyncio
 
+from pathlib import Path
+
 from protocol import DEFAULT_HOST, DEFAULT_PORT, MAX_FRAME_BYTES, decode, encode, required_text
 from storage import Storage
 
 RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
-storage = Storage("broker.db")
+DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
+storage = Storage(DB_PATH)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 

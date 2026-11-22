@@ -209,12 +209,12 @@ input:focus-visible {
 
 .warning {
   background: var(--warning);
-  color: var(--primary-text);
+  color: #111111;
 }
 
 .advisory {
   background: var(--advisory);
-  color: var(--primary-text);
+  color: #111111;
 }
 
 /* Main Layout */
@@ -243,7 +243,7 @@ main {
 /* Dashboard Layouts */
 .publishers {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--panel-gap);
 }
 
@@ -405,6 +405,37 @@ main {
   margin-top: 7px;
 }
 
+/* Resident Notifications */
+.inbox {
+  max-height: 320px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.notification {
+  border: 1px solid var(--border-color);
+  background: var(--surface-1);
+  padding: 8px 10px;
+}
+
+.notification-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notification p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification small {
+  color: var(--secondary-text);
+}
+
 /* Broker Monitor */
 .monitor-table td:last-child {
   text-align: right;
@@ -474,6 +505,7 @@ main {
 
 /* Responsive Layout */
 @media (max-width: 1050px) {
+  .publishers,
   .residents {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
