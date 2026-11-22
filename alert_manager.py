@@ -33,6 +33,7 @@ def validate_announcement(title, message):
     return title.strip(), message.strip()
 
 # Prepare the announcement that will be sent
+# No parameter identifying which BDRRMC the publisher belongs to and allows any publisher using it to prepare announcements for all five approved topics.
 def create_announcement(topic, title, message): 
     """Create an announcement after validating its information."""
 
