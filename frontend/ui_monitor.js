@@ -10,8 +10,7 @@ const SUBSCRIBERS = {
 
 const PUBLISHER_AREAS = ["jaro", "lapaz", "citywide"];
 
-// 1. Match the HTML element IDs with the backend data names.
-//    Fields the backend doesn't send yet just stay as "—".
+// 1. Match the HTML element IDs with the backend data names.Fields the backend doesn't send yet just stay as blank "—".
 const monitorFields = {
   "online-clients": "online_clients",
   "disconnected-clients": "disconnected_clients",
@@ -117,6 +116,12 @@ function displayResidents(data) {
     );
     setText(`resident-${key}-received`, messages.length);
     setText(`resident-${key}-queued`, data.queued_by_subscriber[key]);
+
+    // Keep the Drop ACKs box in step with the server (e.g. after a page reload).
+    const dropBox = document.getElementById(`resident-${key}-drop-acks`);
+    if (dropBox && !dropBox.disabled && data.drop_acks) {
+      dropBox.checked = data.drop_acks[key];
+    }
 
     // Subscribed topics come from the broker's routing table.
     const chips = document.getElementById(`resident-${key}-topics`);

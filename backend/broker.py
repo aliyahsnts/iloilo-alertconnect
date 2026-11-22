@@ -1,7 +1,6 @@
 # broker.py 
 # this file contains the code for the topic-based message broker. it observes at-least-once delivery (a message stays in storage until the subscirber ACKs it, and unacknowledge msgs are re-sent every RETRY_SECONDS).
 
-#nothing changed, just moved broker.py into database folder
 # import dependencies
 import asyncio
 
@@ -17,6 +16,7 @@ storage = Storage(DB_PATH)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
+attempts = {}  # (subscriber_id, message_id) -> times pushed, so redeliveries can be logged
 
 # ======= main functions =======================================
 
@@ -37,6 +37,11 @@ async def notify(subscriber_id):
             if message_id not in already_sent:
                 await send(writer, {"type": "MESSAGE", **message})
                 already_sent.add(message_id)
+                key = (subscriber_id, message_id)
+                attempts[key] = attempts.get(key, 0) + 1
+                if attempts[key] > 1:
+                    print(f"Redelivered {message_id[:8]} to {subscriber_id} "
+                          f"(attempt {attempts[key]}, still no ACK)")
                 # Any notification pass can send a publication that's still in progress.
                 if message_id in sending:
                     sending[message_id].add(subscriber_id)
@@ -110,6 +115,10 @@ async def process(command, writer, session):
             message_id = required_text(command, "message_id")
             storage.acknowledge(session["id"], message_id)
             sent.get(session["id"], set()).discard(message_id)
+            attempts.pop((session["id"], message_id), None)
+            print(f"ACK from {session['id']} for {message_id[:8]}: removed from queue")
+            # echo the ID so the subscriber can see which message the broker released
+            return await send(writer, {"type": "ACK_OK", "message_id": message_id})
         await send(writer, {"type": kind + "_OK"})
 
     else:

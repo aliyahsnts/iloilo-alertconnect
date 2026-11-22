@@ -326,7 +326,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="citywide-area">Area</label>
-                  <select id="citywide-area" name="area" class="form-control"> <!--Changed, Now allows Iloilo CDRRMO as city e=level authority to select where to publish (Citywide, Jaro, or La Paz)-->
+                  <select id="citywide-area" name="area" class="form-control">
+                    <!--Changed, Now allows Iloilo CDRRMO as city e=level authority to select where to publish (Citywide, Jaro, or La Paz)-->
                     <option value="citywide">Citywide</option>
                     <option value="jaro">Jaro (Brgy. Tabuc Suba)</option>
                     <option value="lapaz">La Paz (Brgy. Nabitasan)</option>
@@ -469,7 +470,14 @@
                 <button class="btn" type="button" data-requires-backend>
                   Disconnect / Reconnect
                 </button>
-                <label><input type="checkbox" disabled /> Drop ACKs</label>
+                <label
+                  ><input
+                    type="checkbox"
+                    id="resident-a-drop-acks"
+                    data-drop-acks="a"
+                  />
+                  Drop ACKs</label
+                >
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-a-topics">—</span>
@@ -510,7 +518,14 @@
                 <button class="btn" type="button" data-requires-backend>
                   Disconnect / Reconnect
                 </button>
-                <label><input type="checkbox" disabled /> Drop ACKs</label>
+                <label
+                  ><input
+                    type="checkbox"
+                    id="resident-b-drop-acks"
+                    data-drop-acks="b"
+                  />
+                  Drop ACKs</label
+                >
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-b-topics">—</span>
@@ -553,7 +568,14 @@
                 <button class="btn" type="button" data-requires-backend>
                   Disconnect / Reconnect
                 </button>
-                <label><input type="checkbox" disabled /> Drop ACKs</label>
+                <label
+                  ><input
+                    type="checkbox"
+                    id="resident-c-drop-acks"
+                    data-drop-acks="c"
+                  />
+                  Drop ACKs</label
+                >
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-c-topics">—</span>
@@ -739,39 +761,37 @@
 
       // Available topics for each area
       const AREA_TOPICS = {
-        citywide: [
-            { value: "alerts.citywide", label: "Alerts" }
-        ],
+        citywide: [{ value: "alerts.citywide", label: "Alerts" }],
         jaro: [
-            { value: "alerts.jaro.tabuc_suba", label: "Alerts" },
-            { value: "relief.jaro.tabuc_suba", label: "Relief" }
+          { value: "alerts.jaro.tabuc_suba", label: "Alerts" },
+          { value: "relief.jaro.tabuc_suba", label: "Relief" },
         ],
         lapaz: [
-            { value: "alerts.lapaz.nabitasan", label: "Alerts" },
-            { value: "relief.lapaz.nabitasan", label: "Relief" }
-        ]
-    };
+          { value: "alerts.lapaz.nabitasan", label: "Alerts" },
+          { value: "relief.lapaz.nabitasan", label: "Relief" },
+        ],
+      };
 
-    // Update Citywide publisher's category options when the area changes
-    const citywideArea = document.getElementById("citywide-area");
-    const citywideCategory = document.getElementById("citywide-category");
+      // Update Citywide publisher's category options when the area changes
+      const citywideArea = document.getElementById("citywide-area");
+      const citywideCategory = document.getElementById("citywide-category");
 
-    citywideArea.addEventListener("change", function () {
+      citywideArea.addEventListener("change", function () {
         const selectedArea = citywideArea.value;
 
         citywideCategory.innerHTML = "";
 
         for (const topic of AREA_TOPICS[selectedArea]) {
-            const option = document.createElement("option");
-            option.value = topic.value;
-            option.textContent = topic.label;
-            citywideCategory.appendChild(option);
+          const option = document.createElement("option");
+          option.value = topic.value;
+          option.textContent = topic.label;
+          citywideCategory.appendChild(option);
         }
 
         document.querySelector(
-            '[data-area="citywide"] [data-topic]'
+          '[data-area="citywide"] [data-topic]',
         ).textContent = citywideCategory.value;
-    });
+      });
 
       document.querySelectorAll(".publisher-form").forEach(function (form) {
         const area = form.dataset.area;
@@ -816,6 +836,35 @@
             refreshMonitor(); // from ui_monitor.js, so the new alert shows up right away
           } catch (error) {
             notice.textContent = "Not sent: " + error.message;
+          }
+        });
+      });
+
+      // Drop ACKs: the resident keeps messages but stops acknowledging them,
+      // so the broker keeps them queued and resends them (at-least-once demo).
+      document.querySelectorAll("[data-drop-acks]").forEach(function (box) {
+        box.addEventListener("change", async function () {
+          const wanted = box.checked;
+          box.disabled = true; // ui_monitor.js won't overwrite it while the request is in flight
+          try {
+            const response = await fetch("/api/drop-acks", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                resident: box.dataset.dropAcks,
+                enabled: wanted,
+              }),
+            });
+            const result = await response.json();
+            if (!response.ok) {
+              throw new Error(result.error);
+            }
+          } catch (error) {
+            box.checked = !wanted; // put it back so the box matches the server
+            console.error("Drop ACKs not changed:", error);
+          } finally {
+            box.disabled = false;
+            refreshMonitor();
           }
         });
       });

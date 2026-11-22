@@ -38,6 +38,10 @@ online = {key: False for key in RESIDENTS}
 inbox = {key: [] for key in RESIDENTS}  # newest message first
 published = []                          # newest publication first
 logs = deque(maxlen=70)
+# Demo switch: when on, the resident keeps the message but never ACKs it,
+# like an ACK lost on the network. The broker should keep resending it.
+drop_acks = {key: False for key in RESIDENTS}
+stats = {"received": 0, "acks_sent": 0, "duplicates": 0}
 
 def log(text):
     with lock:
@@ -96,15 +100,37 @@ def listen(key):
 
                 while True:
                     msg = receive(stream)
+                    if msg["type"] == "ACK_OK":
+                        # broker deleted its stored copy, so this is the end of the handshake
+                        log(f"Broker confirmed ACK: {msg.get('message_id', '?')[:8]} "
+                            f"removed from {subscriber_id}'s queue")
+                        continue
                     if msg["type"] != "MESSAGE":
-                        continue  # e.g. ACK_OK
+                        continue
+                    short_id = msg["message_id"][:8]
                     with lock:
+                        stats["received"] += 1
                         # The broker may resend a message (at-least-once), so skip ones we already have.
-                        if all(m["message_id"] != msg["message_id"] for m in inbox[key]):
+                        existing = next((m for m in inbox[key]
+                                         if m["message_id"] == msg["message_id"]), None)
+                        if existing is None:
+                            msg["attempts"] = 1
                             inbox[key].insert(0, msg)
-                            log(f"Delivered {msg['topic']} to {subscriber_id}")
+                            log(f"Delivered {msg['topic']} ({short_id}) to {subscriber_id}")
+                        else:
+                            existing["attempts"] += 1
+                            stats["duplicates"] += 1
+                            log(f"Redelivery #{existing['attempts']} of {short_id} to "
+                                f"{subscriber_id}: duplicate dropped")
+                        withhold_ack = drop_acks[key]
+                    if withhold_ack:
+                        log(f"{subscriber_id} withheld ACK for {short_id}; broker will resend it")
+                        continue
                     # ACK even duplicates, so the broker stops resending them.
                     sock.sendall(encode({"type": "ACK", "message_id": msg["message_id"]}))
+                    with lock:
+                        stats["acks_sent"] += 1
+                    log(f"{subscriber_id} sent ACK for {short_id}")
 
         except (OSError, ValueError) as error:  # broker down, connection lost, or bad frame
             with lock:
@@ -112,6 +138,14 @@ def listen(key):
                     log(f"{subscriber_id} disconnected: {error}")
                 online[key] = False
             time.sleep(2)  # then try to reconnect
+
+def set_drop_acks(key, enabled):
+    if key not in RESIDENTS or not isinstance(enabled, bool):
+        raise ValueError("Unknown resident or invalid setting")
+    with lock:
+        drop_acks[key] = enabled
+    log(f"web-{RESIDENTS[key]}: Drop ACKs {'ON' if enabled else 'OFF'}")
+    return {"resident": key, "drop_acks": enabled}
 
 # ======= monitor data =======================================
 
@@ -131,7 +165,11 @@ def snapshot():
 
     with lock:
         connected = sum(online.values())
+        received, acks = stats["received"], stats["acks_sent"]
         return {
+            "drop_acks": dict(drop_acks),
+            "duplicates_dropped": stats["duplicates"],
+            "ack_rate": f"{100 * acks / received:.0f}% ({acks}/{received})" if received else None,
             "running": connected > 0,
             "online_clients": connected,
             "disconnected_clients": len(online) - connected,
@@ -154,6 +192,11 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
       super().__init__(*args, directory=FRONTEND, **kwargs)
 
+    def end_headers(self):
+        # Stop the browser from reusing an old index.html / JS file after you edit them.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -168,10 +211,12 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path != "/api/publish":
+        if self.path not in ("/api/publish", "/api/drop-acks"):
             return self.send_json({"error": "Unknown endpoint"}, 404)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            if self.path == "/api/drop-acks":
+                return self.send_json(set_drop_acks(data.get("resident"), data.get("enabled")))
             self.send_json(publish(data.get("area"), data.get("topic"), data.get("title"),
                                    data.get("message"), data.get("priority", "WARNING")))
         except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR
