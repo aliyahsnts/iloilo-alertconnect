@@ -3,10 +3,21 @@
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
+
 
 class Storage:
-    def __init__(self, path):
-        # Only the broker's event-loop thread accesses this connection.
+    def __init__(self, path=DEFAULT_DB_PATH, *, read_only=False):
+        """The broker opens this read-write. Other programs (the web dashboard) may open it
+        read_only=True to display queues and subscriptions without changing anything."""
+        if read_only:
+            # mode=ro fails if the broker has not created the file yet (sqlite3.OperationalError)
+            self.db = sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)
+            self.db.row_factory = sqlite3.Row
+            return
+        # Only the broker's event-loop thread accesses a read-write connection.
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
@@ -84,6 +95,16 @@ class Storage:
         """, (subscriber_id, limit)).fetchall()
         return [dict(row) for row in rows]
 
+    def queued_counts(self):
+        """subscriber_id -> number of messages waiting for that subscriber's ACK."""
+        return {row[0]: row[1] for row in self.db.execute(
+            "SELECT subscriber_id, COUNT(*) FROM pending GROUP BY subscriber_id")}
+
+    def subscriptions(self):
+        """Every (topic, subscriber_id) pair: the broker's routing table."""
+        return [tuple(row) for row in self.db.execute(
+            "SELECT topic, subscriber_id FROM subscriptions")]
+
     def count_pending(self, subscriber_id):
         return self.db.execute(
             "SELECT COUNT(*) FROM pending WHERE subscriber_id = ?", (subscriber_id,)
@@ -99,3 +120,9 @@ class Storage:
 
     def close(self):
         self.db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

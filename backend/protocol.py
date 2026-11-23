@@ -1,6 +1,7 @@
-"""Shared newline-delimited JSON protocol used by all three programs."""
+"""Shared newline-delimited JSON protocol used by the broker, publishers and subscribers."""
 
 import json
+import socket
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -39,3 +40,25 @@ def receive(stream):
     if message.get("type") == "ERROR":
         raise ValueError(message["detail"])
     return message
+
+
+def connect(hello, host=DEFAULT_HOST, port=DEFAULT_PORT, timeout=10):
+    """Open a TCP connection to the broker and introduce this client with HELLO.
+
+    Returns (sock, stream, ready): the socket, a reader for receive(), and the broker's
+    READY reply. Raises if the broker is unreachable or refuses the HELLO.
+    """
+    sock = socket.create_connection((host, port), timeout=timeout)
+    stream = None
+    try:
+        stream = sock.makefile("rb")
+        sock.sendall(encode(hello))
+        ready = receive(stream)
+        if ready.get("type") != "READY":
+            raise ValueError("Expected the broker to confirm the connection")
+        return sock, stream, ready
+    except (OSError, ValueError):
+        if stream is not None:
+            stream.close()
+        sock.close()
+        raise
