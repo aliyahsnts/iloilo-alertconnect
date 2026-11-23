@@ -57,17 +57,9 @@ Section numbers refer to [Coulouris et al., _Distributed Systems: Concepts and D
 ### Requirements
 
 - Python 3.10 or newer (developed on Python 3.11)
-- The packages in `backend/requirements.txt`
+- No additional packages are need, so there is no `backend/requirements.txt`
 
-### 1. Install the dependencies
-
-From the project root:
-
-```powershell
-pip install -r backend/requirements.txt
-```
-
-### 2. Start the broker
+### 1. Start the broker
 
 Open a terminal in the project root and run:
 
@@ -77,7 +69,7 @@ python backend/broker.py
 
 You should see `Broker running at 127.0.0.1:8765. Press Ctrl+C to stop.` Leave this terminal open. It prints the broker's connections, redeliveries, and ACKs.
 
-### 3. Start the web dashboard
+### 2. Start the web dashboard
 
 Open a **second** terminal in the project root and run:
 
@@ -85,7 +77,7 @@ Open a **second** terminal in the project root and run:
 python backend/web_server.py
 ```
 
-### 4. Open the dashboard
+### 3. Open the dashboard
 
 Go to <http://127.0.0.1:8000/>. The header should show **Broker: Running**, and all three resident panels should show **Online**.
 
@@ -125,9 +117,49 @@ python backend/resident_app.py jaro-resident
 | **Broker Monitor**           | Delivery statistics, and a routing table showing which resident is subscribed to each topic.                                       |
 | **Broker Log**               | Every delivery, ACK, redelivery, disconnection and reconnection, as seen by the dashboard's residents.                             |
 
+## Terminal commands
+
+Everything the dashboard buttons do can also be typed into the web server's terminal (the one running `web_server.py`). Type a command and press **Enter**. There is no prompt symbol, so log lines printed while you type stay readable. Commands and buttons use the same code, so a command typed in the terminal shows up on the dashboard within 3 seconds, and every button click prints in the terminal.
+
+| Command                                                        | What it does                                                                                        | Example                                                                    |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `publish <publisher> <topic> "<title>" "<message>" [priority]` | Publishes an alert. The priority is `CRITICAL`, `WARNING` or `ADVISORY`, and defaults to `WARNING`. | `publish citywide jaro "Flood warning" "Water levels are rising" CRITICAL` |
+| `subscribe <resident> <topic>`                                 | Subscribes a resident to a topic.                                                                   | `subscribe a lapaz`                                                        |
+| `unsubscribe <resident> <topic>`                               | Unsubscribes a resident from a topic.                                                               | `unsubscribe a lapaz`                                                      |
+| `disconnect <resident>`                                        | Closes the resident's connection to the broker, like the **Disconnect** button.                     | `disconnect a`                                                             |
+| `reconnect <resident>`                                         | Reconnects the resident, which then catches up on its queued messages.                              | `reconnect a`                                                              |
+| `dropacks <resident> on\|off`                                  | Turns **Drop ACKs** on or off for a resident.                                                       | `dropacks c on`                                                            |
+| `status`                                                       | Shows each resident's connection, queue count, received count, Drop ACKs setting and topics.        | `status`                                                                   |
+| `queue <resident>`                                             | Lists the messages waiting in that resident's broker queue.                                         | `queue a`                                                                  |
+| `help`                                                         | Lists the commands.                                                                                 | `help`                                                                     |
+| `quit`                                                         | Stops the web server. Ctrl+C also works.                                                            | `quit`                                                                     |
+
+**Names you can use:**
+
+| Kind       | Accepted names                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| Residents  | `a` or `jaro`, `b` or `lapaz`, `c` or `volunteer`                                                                    |
+| Publishers | `jaro` (Jaro BDRRMC), `lapaz` (La Paz BDRRMC), `citywide` or `cdrrmo` (Iloilo CDRRMO)                                |
+| Topics     | `jaro`, `lapaz`, `citywide`, or the full name: `alerts.jaro.tabuc_suba`, `alerts.lapaz.nabitasan`, `alerts.citywide` |
+
+Put quotes around titles and messages that contain spaces. The same rules apply as on the dashboard: a publisher can only post to its own topics, and unknown topics are rejected with an error such as `Error: Unknown topic: …`.
+
+Turning a publisher's topics on or off (**Manage publishing topics**) is dashboard-only, because the page loads those settings once when it opens.
+
+**Example: the at-least-once demo from the terminal**
+
+```text
+dropacks c on
+publish citywide citywide "Curfew" "Stay indoors"
+queue c
+dropacks c off
+```
+
+`queue c` lists the alert as still waiting at the broker. Within about 5 seconds of `dropacks c off`, the terminal prints `Broker confirmed ACK: … removed from web-city-volunteer's queue`.
+
 ## Testing and demo
 
-Run these tests in order, starting from a clean state: stop the broker, delete `database/broker.db`, start the broker and the web server, then open the dashboard. Each test lists what to do and what you should see.
+Run these tests in order, starting from a clean state: stop the broker, delete `database/broker.db`, start the broker and the web server, then open the dashboard. Each test lists what to do and what you should see. Every step can also be done with a [terminal command](#terminal-commands), and the log lines below print in the web server's terminal as well as the Broker Log.
 
 ### 1. Broker-based publish-subscribe system
 

@@ -1,2 +1,0 @@
-# Desktop resident dashboard
-customtkinter>=5.2,<6

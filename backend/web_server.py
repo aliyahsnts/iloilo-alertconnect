@@ -4,6 +4,7 @@
 # Run broker.py first, then this file from the same folder, then open http://127.0.0.1:8000/
 
 import json
+import shlex
 import socket
 import sqlite3
 import threading
@@ -50,8 +51,11 @@ paused = {key: False for key in RESIDENTS}
 socks = {}  # key -> the resident's live socket, so Disconnect can close it
 
 def log(text):
+    """Add a line to the dashboard's Broker Log and print the same line in this terminal."""
+    line = datetime.now().strftime("%H:%M:%S  ") + text
     with lock:
-        logs.append(datetime.now().strftime("%H:%M:%S  ") + text)
+        logs.append(line)
+    print(line, flush=True)
 
 def read_broker_db(query, args=()):
     """Read-only look at the broker's SQLite file (queues and subscriptions live there)."""
@@ -354,13 +358,134 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass  # don't print a line for every 3-second monitor poll
 
+# ======= terminal commands =======================================
+# Everything the dashboard buttons do can also be typed here. Both use the same functions, so a command typed in the terminal shows up on the dashboard and vice versa.
+
+# Short names accepted in commands, alongside the full names
+RESIDENT_NAMES = {"a": "a", "jaro": "a", "b": "b", "lapaz": "b", "la-paz": "b",
+                  "c": "c", "volunteer": "c", "city": "c"}
+PUBLISHER_NAMES = {"jaro": "jaro", "lapaz": "lapaz", "la-paz": "lapaz",
+                   "citywide": "citywide", "cdrrmo": "citywide", "city": "citywide"}
+TOPIC_NAMES = {"jaro": "alerts.jaro.tabuc_suba", "tabuc_suba": "alerts.jaro.tabuc_suba",
+               "lapaz": "alerts.lapaz.nabitasan", "nabitasan": "alerts.lapaz.nabitasan",
+               "citywide": "alerts.citywide", "city": "alerts.citywide"}
+
+HELP = """Commands (residents: a/jaro, b/lapaz, c/volunteer; topics: jaro, lapaz, citywide or the full name)
+  publish <publisher> <topic> "<title>" "<message>" [CRITICAL|WARNING|ADVISORY]
+        publisher: jaro, lapaz or citywide (Iloilo CDRRMO)
+        e.g. publish citywide jaro "Flood warning" "Water levels are rising" CRITICAL
+  subscribe <resident> <topic>      unsubscribe <resident> <topic>
+  disconnect <resident>             reconnect <resident>
+  dropacks <resident> on|off
+  status                            show each resident's connection, queue and topics
+  queue <resident>                  list the messages waiting in that resident's broker queue
+  help                              show this list
+  quit                              stop the web server (Ctrl+C also works)"""
+
+
+def pick(names, value, kind):
+    value = value.lower()
+    if value in names:
+        return names[value]
+    if value in names.values():
+        return value
+    raise ValueError(f"Unknown {kind}: {value}")
+
+
+def pick_topic(value):
+    return value if value in TOPICS else pick(TOPIC_NAMES, value, "topic")
+
+
+def on_off(value):
+    if value.lower() not in ("on", "off"):
+        raise ValueError("Use on or off")
+    return value.lower() == "on"
+
+
+def show_status():
+    data = snapshot()
+    for key, profile in RESIDENTS.items():
+        subscriber_id = "web-" + profile
+        state = "online" if data["subscribers"][key] else (
+            "disconnected" if data["paused"][key] else "offline")
+        topics = [t for t, subs in data["routing"].items() if subscriber_id in subs]
+        print(f"  {key.upper()}  {subscriber_id:<22} {state:<12} "
+              f"queued: {data['queued_by_subscriber'][key]:<3} received: "
+              f"{data['received_by_subscriber'][key]:<3} drop ACKs: "
+              f"{'on' if data['drop_acks'][key] else 'off'}")
+        print(f"     topics: {', '.join(topics) or 'none'}")
+
+
+def show_queue(key):
+    items = snapshot()["queue_items"][key]
+    if not items:
+        print("  Queue is empty.")
+    for item in items:
+        title = item["body"].split("\n", 1)[0]
+        print(f"  {item['message_id'][:8]}  {item['topic']:<24} {title}")
+
+
+def run_command(line):
+    words = shlex.split(line)
+    if not words:
+        return
+    command, args = words[0].lower(), words[1:]
+
+    def need(count, usage):
+        if len(args) < count:
+            raise ValueError(f"Usage: {usage}")
+
+    if command == "help":
+        print(HELP)
+    elif command == "publish":
+        need(4, 'publish <publisher> <topic> "<title>" "<message>" [priority]')
+        priority = args[4].upper() if len(args) > 4 else "WARNING"
+        result = publish(pick(PUBLISHER_NAMES, args[0], "publisher"), pick_topic(args[1]),
+                         args[2], args[3], priority)
+        print(f"  Published {result['message_id'][:8]} to {result['recipients']} subscriber(s).")
+    elif command in ("subscribe", "unsubscribe"):
+        need(2, f"{command} <resident> <topic>")
+        set_resident_subscription(pick(RESIDENT_NAMES, args[0], "resident"),
+                                  pick_topic(args[1]), command == "subscribe")
+    elif command in ("disconnect", "reconnect"):
+        need(1, f"{command} <resident>")
+        set_connection(pick(RESIDENT_NAMES, args[0], "resident"), command == "reconnect")
+    elif command == "dropacks":
+        need(2, "dropacks <resident> on|off")
+        set_drop_acks(pick(RESIDENT_NAMES, args[0], "resident"), on_off(args[1]))
+    elif command == "status":
+        show_status()
+    elif command == "queue":
+        need(1, "queue <resident>")
+        show_queue(pick(RESIDENT_NAMES, args[0], "resident"))
+    elif command in ("quit", "exit"):
+        raise KeyboardInterrupt
+    else:
+        raise ValueError(f"Unknown command: {command}. Type help for the list.")
+
+
+def console():
+    """Read commands typed in this terminal while the dashboard keeps running."""
+    while True:
+        line = input()  # no prompt text, so log lines printing meanwhile stay readable
+        try:
+            run_command(line)
+        except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR
+            print(f"  Error: {error}")
+        except OSError as error:
+            print(f"  Broker unavailable: {error}")
+
+
 if __name__ == "__main__":
     for key in RESIDENTS:
         threading.Thread(target=listen, args=(key,), daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"ReliefConnect dashboard: http://127.0.0.1:{HTTP_PORT}/  (start broker.py first)")
+    print("Type a command and press Enter (help for the list). Ctrl+C or quit to stop.")
     log("Web server started")
-    print(f"ReliefConnect dashboard: http://127.0.0.1:{HTTP_PORT}/  (start broker.py first, Ctrl+C to stop)")
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
+        console()
+    except (KeyboardInterrupt, EOFError):
+        server.shutdown()
         print("\nWeb server stopped.")
