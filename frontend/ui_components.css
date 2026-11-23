@@ -259,24 +259,6 @@ main {
 .publish-destination {
   min-width: 0;
   margin-bottom: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-inline-start: 4px solid var(--publisher-header);
-  border-radius: 6px;
-  background: var(--surface-2);
-}
-
-.destination-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-weight: 700;
-}
-
-.publish-destination select {
-  font-weight: 700;
 }
 
 .default-topic {
@@ -326,6 +308,11 @@ main {
 
 .publisher-topics input {
   margin: 0;
+}
+
+/* Push each Default tag to the far right of its row */
+.publisher-topics .default-topic {
+  margin-inline-start: auto;
 }
 
 .topic-preview {
