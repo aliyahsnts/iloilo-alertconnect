@@ -7,16 +7,46 @@
   padding: var(--panel-padding) var(--page-padding);
 }
 
+/* Brand */
+.brand {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.brand-mark {
+  flex: none;
+}
+
+.brand-mark img {
+  display: block;
+  width: auto;
+  height: 70px;
+}
+
+.brand-text {
+  min-width: 0;
+  margin-bottom: 14px;
+}
+
 .app-title {
   margin: 0;
   font-size: var(--title-size);
   line-height: 1.2;
 }
 
+.app-title img {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+
 .tagline {
-  margin: 5px 0 0;
+  margin: 5px 0 14px;
+  padding: 0 20px;
   color: var(--tagline-text);
   font-size: var(--small-size);
+  font-style: italic;
 }
 
 .app-header-inner {
@@ -38,16 +68,6 @@
   background: transparent;
   border-color: #afc0d6;
   color: white;
-}
-
-.broker-controls label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.broker-controls input {
-  accent-color: #bbd3ea;
 }
 
 /* Panels and Section Headers */

@@ -17,11 +17,12 @@
   --surface-4: #2a3448;
 
   /* Header colors */
-  --main-header: #1e3a5f;
+  --main-header: #0b1e34;
   --publisher-header: #275d98;
   --resident-header: #16766e;
   --monitor-header: #6d4a8d;
   --broker-log-header: #49515e;
+  --load-test-header: #a45320;
   --header-text: #ffffff;
   --tagline-text: #dce7f2;
 

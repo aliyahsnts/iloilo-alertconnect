@@ -1,7 +1,7 @@
 <div align="center">
-   <img src="assets/reliefconnect-logo.png" width="120" alt="Iloilo ReliefConnect Logo">
+   <img src="frontend/assets/alertconnect-logo.png" width="120" alt="Iloilo AlertConnect Logo">
    <br>
-   <img src="assets/reliefconnect-logo-text.png" width="300" alt="ILOILO RELIEFCONNECT">
+   <img src="frontend/assets/alertconnect-logo-text.png" width="300" alt="ILOILO ALERTCONNECT">
    <div style="height: 8px;"></div>
    <b><font size="3">A Publish-Subscribe Barangay Relief & Disaster Alerts System</font></b>
    <br>
@@ -20,11 +20,11 @@ This project uses Python to send disaster alerts and advisories to residents in 
 
 ## Scenario
 
-| Publishers | Topic | Jaro Resident | La Paz Resident | City Volunteer |
-| --- | --- | --- | --- | --- |
-| Jaro BDRRMC, Iloilo CDRRMO | `alerts.jaro.tabuc_suba` | ✓ | — | ✓ |
-| La Paz BDRRMC, Iloilo CDRRMO | `alerts.lapaz.nabitasan` | — | ✓ | ✓ |
-| Iloilo CDRRMO | `alerts.citywide` | ✓ | ✓ | ✓ |
+| Publishers                   | Topic                    | Jaro Resident | La Paz Resident | City Volunteer |
+| ---------------------------- | ------------------------ | ------------- | --------------- | -------------- |
+| Jaro BDRRMC, Iloilo CDRRMO   | `alerts.jaro.tabuc_suba` | ✓             | —               | ✓              |
+| La Paz BDRRMC, Iloilo CDRRMO | `alerts.lapaz.nabitasan` | —             | ✓               | ✓              |
+| Iloilo CDRRMO                | `alerts.citywide`        | ✓             | ✓               | ✓              |
 
 Alert topics carry disaster warnings, evacuation instructions, and advisories. Each resident column shows a profile's default subscriptions.
 
@@ -68,11 +68,13 @@ Section numbers refer to [Coulouris et al., _Distributed Systems: Concepts and D
 Run these commands in separate terminals from the project root.
 
 1. Start the broker.
+
    ```powershell
    python backend/broker.py
    ```
 
 2. Start the web dashboard.
+
    ```powershell
    python backend/web_server.py
    ```
@@ -87,11 +89,11 @@ Jaro and La Paz can publish to their own alert topics. Iloilo CDRRMO can publish
 
 ### Testing notes
 
-| Browser demo check | Expected result |
-| --- | --- |
-| Open the dashboard after restarting the web server. | The Jaro and La Paz publisher panels each show one enabled topic. The Citywide panel shows three, with **Citywide · Alerts** marked as the default selection. |
-| Publish to **Tabuc Suba · Alerts** from the Citywide panel. | With default subscriptions, Jaro Resident and City Volunteer receive the notice. |
-| Clear **Tabuc Suba · Alerts** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts** if that topic is enabled. |
+| Browser demo check                                                        | Expected result                                                                                                                                               |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open the dashboard after restarting the web server.                       | The Jaro and La Paz publisher panels each show one enabled topic. The Citywide panel shows three, with **Citywide · Alerts** marked as the default selection. |
+| Publish to **Tabuc Suba · Alerts** from the Citywide panel.               | With default subscriptions, Jaro Resident and City Volunteer receive the notice.                                                                              |
+| Clear **Tabuc Suba · Alerts** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts** if that topic is enabled.                                                                                    |
 
 ## Subscriber behavior
 
