@@ -21,7 +21,6 @@ PUBLISHER_PROFILES = {
     "citywide": ("Iloilo CDRRMO", TOPICS),
 }
 
-
 class Publisher:
     """A connection to the broker in the publisher role. Use it in a with-block."""
 
@@ -78,7 +77,6 @@ def publish_alert(publisher_key, topic, priority, title, message,
         reply = publisher.publish(topic, body)
     return {**reply, "name": name, "body": body}
 
-
 def main():
     parser = argparse.ArgumentParser(description="Publish alert announcements interactively "
                                                  "or with --topic and --message.")
@@ -102,7 +100,6 @@ def main():
         print("Enter exact topic names. Leave the topic blank to exit.")
         while topic := input("Topic: ").strip():
             send(publisher, topic, input("Announcement: ").strip())
-
 
 if __name__ == "__main__":
     try:

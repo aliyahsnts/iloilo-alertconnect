@@ -83,7 +83,9 @@ class Dashboard:
             self.published.insert(0, {"message_id": result["message_id"], "area": area,
                                       "topic": topic, "body": result["body"],
                                       "recipients": recipients})
-        self.log(f"{result['name']} published {topic} to {recipients} subscriber(s)")
+        offline = result["recipients"] - recipients  # copies the broker queued for offline subscribers
+        self.log(f"{result['name']} published {topic} ({result['message_id'][:8]}): "
+                 f"sent to {recipients} online subscriber(s), queued for {offline} offline")
         return {"message_id": result["message_id"], "recipients": recipients}
 
     # ======= residents =======================================

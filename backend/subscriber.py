@@ -16,10 +16,8 @@ from subscription_preferences import PROFILES, TOPICS, build_topic_filters
 
 RECONNECT_SECONDS = 2  # wait before reconnecting after the broker goes away
 
-
 def print_log(text):
     print(datetime.now().strftime("%H:%M:%S  ") + text, flush=True)
-
 
 class Subscriber:
     """One resident's connection to the broker, with its own inbox.

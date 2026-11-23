@@ -1,19 +1,17 @@
-# broker.py 
-# this file contains the code for the topic-based message broker. it observes at-least-once delivery (a message stays in storage until the subscirber ACKs it, and unacknowledge msgs are re-sent every RETRY_SECONDS).
+# broker.py
+# The topic-based message broker. Publishers and subscribers connect to it over TCP.
+# At-least-once delivery: a message stays in storage until the subscriber ACKs it,
+# and unacknowledged messages are re-sent every RETRY_SECONDS.
 
-# import dependencies
 import asyncio
 
-from pathlib import Path
-
 from protocol import DEFAULT_HOST, DEFAULT_PORT, MAX_FRAME_BYTES, decode, encode, required_text
-from storage import Storage
+from storage import DEFAULT_DB_PATH, Storage
 from subscription_preferences import TOPICS
 
-RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
+RETRY_SECONDS = 5  # how long to wait before retrying an alert without an ACK
 
-DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
-storage = Storage(DB_PATH)
+storage = Storage(DEFAULT_DB_PATH)
 storage.remove_unknown_topics(TOPICS)  # drops subscriptions/queued copies for topics that no longer exist
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
@@ -65,7 +63,7 @@ async def retry_loop():
         for subscriber_id in list(online):
             await notify(subscriber_id)
 
-# process - handle one command. returns the subscriber_id once a subscriber says HELLO
+# process - handle one command from a connected client
 async def process(command, writer, session):
     kind = str(command.get("type", "")).upper()
 
@@ -89,8 +87,9 @@ async def process(command, writer, session):
                               initialize=initialize)
             session["role"] = "subscriber"
             session["id"] = subscriber_id
-            # A dashboard edit can use its own connection while the resident keeps listening.
+            # A subscription change can use its own connection while the resident keeps listening.
             # Only a listening connection counts as "online" and gets queued messages pushed.
+            backlog = 0
             if listen:
                 online[subscriber_id] = writer
                 sent.pop(subscriber_id, None)  # new connection: resend everything unacked
@@ -99,7 +98,9 @@ async def process(command, writer, session):
                       + (f": catching up on {backlog} queued message(s)" if backlog else ""))
         else:
             raise ValueError("role must be publisher or subscriber")
-        await send(writer, {"type": "READY"})
+        # READY tells a subscriber how many queued messages are about to catch it up.
+        await send(writer, {"type": "READY"} if role == "publisher"
+                   else {"type": "READY", "queued": backlog})
         if session["role"] == "subscriber" and online.get(session["id"]) is writer:
             await notify(session["id"])
         return
@@ -120,6 +121,8 @@ async def process(command, writer, session):
                 await notify(subscriber_id)
         finally:
             del sending[message_id]
+        print(f"{session['name']} published {topic} ({message_id[:8]}): sent to {len(reached)} "
+              f"online subscriber(s), queued for {recipients - len(reached)} offline")
         await send(writer, {"type": "PUBLISHED", "message_id": message_id,
                             "recipients": recipients, "sent_recipients": len(reached)})
 

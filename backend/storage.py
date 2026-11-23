@@ -7,7 +7,6 @@ from pathlib import Path
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 
-
 class Storage:
     def __init__(self, path=DEFAULT_DB_PATH, *, read_only=False):
         """The broker opens this read-write. Other programs (the web dashboard) may open it

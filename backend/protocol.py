@@ -7,7 +7,6 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_FRAME_BYTES = 65536
 
-
 def encode(message):
     """One JSON object per line lets TCP receivers find message boundaries."""
     frame = (json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8")
@@ -40,7 +39,6 @@ def receive(stream):
     if message.get("type") == "ERROR":
         raise ValueError(message["detail"])
     return message
-
 
 def connect(hello, host=DEFAULT_HOST, port=DEFAULT_PORT, timeout=10):
     """Open a TCP connection to the broker and introduce this client with HELLO.

@@ -29,7 +29,6 @@ HELP = """Commands (residents: a/jaro, b/lapaz, c/volunteer; topics: jaro, lapaz
   help                              show this list
   quit                              stop the web server (Ctrl+C also works)"""
 
-
 def pick(names, value, kind):
     value = value.lower()
     if value in names:
@@ -38,16 +37,13 @@ def pick(names, value, kind):
         return value
     raise ValueError(f"Unknown {kind}: {value}")
 
-
 def pick_topic(value):
     return value if value in TOPICS else pick(TOPIC_NAMES, value, "topic")
-
 
 def on_off(value):
     if value.lower() not in ("on", "off"):
         raise ValueError("Use on or off")
     return value.lower() == "on"
-
 
 def show_status(dashboard):
     data = dashboard.snapshot()
@@ -61,7 +57,6 @@ def show_status(dashboard):
               f"{'on' if data['drop_acks'][key] else 'off'}")
         print(f"     topics: {', '.join(topics) or 'none'}")
 
-
 def show_queue(dashboard, key):
     items = dashboard.snapshot()["queue_items"][key]
     if not items:
@@ -69,7 +64,6 @@ def show_queue(dashboard, key):
     for item in items:
         title = item["body"].split("\n", 1)[0]
         print(f"  {item['message_id'][:8]}  {item['topic']:<24} {title}")
-
 
 def run_command(dashboard, line):
     words = shlex.split(line)
@@ -110,7 +104,6 @@ def run_command(dashboard, line):
         raise KeyboardInterrupt
     else:
         raise ValueError(f"Unknown command: {command}. Type help for the list.")
-
 
 def run(dashboard):
     """Read commands typed in the terminal while the dashboard keeps running."""

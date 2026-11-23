@@ -13,7 +13,6 @@ PROFILES = {
     "city-volunteer": ("City Volunteer", TOPICS),
 }
 
-
 def build_topic_filters(profile, extra_topics=()):
     """Return the profile defaults plus any explicitly selected topics."""
     # Coulouris et al. (2012, §6.3): the broker matches exact topic keys.
