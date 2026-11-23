@@ -14,7 +14,7 @@ from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from protocol import DEFAULT_HOST, DEFAULT_PORT, encode, receive
-from subscription_preferences import CITYWIDE_TOPICS, JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
+from subscription_preferences import JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
 
 HTTP_PORT = 8000
 BACKEND = Path(__file__).resolve().parent         
@@ -22,11 +22,11 @@ FRONTEND = BACKEND.parent / "frontend"
 BROKER_DB = BACKEND.parent / "database" / "broker.db"         
 PRIORITIES = ("CRITICAL", "WARNING", "ADVISORY")
 
-# publisher key -> (name shown to residents, topics it is allowed to publish to)
+# The barangay publishers cover their own areas. Iloilo CDRRMO covers all three topics.
 PUBLISHERS = {
     "jaro": ("Jaro BDRRMC", JARO_TOPICS),
     "lapaz": ("La Paz BDRRMC", LA_PAZ_TOPICS),
-    "citywide": ("Iloilo CDRRMO", TOPICS), # TOPICS = every alert topic (Jaro, La Paz, citywide)
+    "citywide": ("Iloilo CDRRMO", TOPICS),
 }
 
 # resident panel on the dashboard -> subscriber profile
@@ -34,6 +34,8 @@ RESIDENTS = {"a": "jaro-resident", "b": "la-paz-resident", "c": "city-volunteer"
 
 # Shared state. The HTTP threads read it, the listener threads write it.
 lock = threading.RLock()
+# The demo checkboxes can narrow these permissions until the web server restarts.
+enabled_topics = {key: set(topics) for key, (_, topics) in PUBLISHERS.items()}
 online = {key: False for key in RESIDENTS}
 inbox = {key: [] for key in RESIDENTS}  # newest message first
 published = []                          # newest publication first
@@ -69,17 +71,48 @@ def queued_for(subscriber_id):
 def connect(hello):
     """Open a connection to the broker and say HELLO. receive() raises if the broker refuses."""
     sock = socket.create_connection((DEFAULT_HOST, DEFAULT_PORT), timeout=3)
-    stream = sock.makefile("rb")
-    sock.sendall(encode(hello))
-    receive(stream)  # READY
-    return sock, stream
+    stream = None
+    try:
+        stream = sock.makefile("rb")
+        sock.sendall(encode(hello))
+        receive(stream)  # READY
+        return sock, stream
+    except (OSError, ValueError):
+        if stream is not None:
+            stream.close()
+        sock.close()
+        raise
 
 # ======= publishing =======================================
 
+def publisher_topic_settings():
+    with lock:
+        return {
+            "allowed": {key: topics for key, (_, topics) in PUBLISHERS.items()},
+            "enabled": {key: sorted(topics) for key, topics in enabled_topics.items()},
+        }
+
+
+def set_publisher_topic(area, topic, enabled):
+    if not isinstance(area, str) or area not in PUBLISHERS:
+        raise ValueError("Unknown publisher")
+    if topic not in PUBLISHERS[area][1] or not isinstance(enabled, bool):
+        raise ValueError("Invalid topic setting")
+    with lock:
+        selected = enabled_topics[area]
+        if enabled:
+            selected.add(topic)
+        else:
+            selected.discard(topic)
+        return {"enabled": sorted(selected)}
+
+
 def publish(area, topic, title, message, priority):
-    # The broker doesn't check who may post where, so we check it here.
-    if area not in PUBLISHERS or topic not in PUBLISHERS[area][1]:
+    if not isinstance(area, str) or area not in PUBLISHERS or topic not in PUBLISHERS[area][1]:
         raise ValueError("This publisher cannot post to that topic")
+    with lock:
+        if topic not in enabled_topics[area]:
+            raise ValueError("This topic is disabled for the publisher")
     if priority not in PRIORITIES:
         raise ValueError("Invalid priority")
     title, message = str(title or "").strip(), str(message or "").strip()
@@ -104,10 +137,33 @@ def publish(area, topic, title, message, priority):
 
 # ======= resident listeners (one thread each) =======================================
 
+def resident_hello(key, *, listen=True):
+    profile = RESIDENTS[key]
+    return {"type": "HELLO", "role": "subscriber", "subscriber_id": "web-" + profile,
+            "topics": list(PROFILES[profile][1]), "initialize_topics": True, "listen": listen}
+
+
+def set_resident_subscription(key, topic, subscribed):
+    if not isinstance(key, str) or key not in RESIDENTS:
+        raise ValueError("Unknown resident")
+    if topic not in TOPICS or not isinstance(subscribed, bool):
+        raise ValueError("Invalid subscription setting")
+
+    command = "SUBSCRIBE" if subscribed else "UNSUBSCRIBE"
+    hello = resident_hello(key, listen=False)
+    sock, stream = connect(hello)
+    with sock, stream:
+        sock.sendall(encode({"type": command, "topic": topic}))
+        if receive(stream).get("type") != command + "_OK":
+            raise OSError("Broker did not confirm the subscription change")
+
+    log(f"{hello['subscriber_id']} {'subscribed to' if subscribed else 'unsubscribed from'} {topic}")
+    return {"resident": key, "topic": topic, "subscribed": subscribed}
+
+
 def listen(key):
-    subscriber_id = "web-" + RESIDENTS[key]
-    hello = {"type": "HELLO", "role": "subscriber", "subscriber_id": subscriber_id,
-             "topics": list(PROFILES[RESIDENTS[key]][1])}
+    hello = resident_hello(key)
+    subscriber_id = hello["subscriber_id"]
     while True:
         with lock:
             stay_offline = paused[key]
@@ -240,6 +296,7 @@ def snapshot():
             "inbox": {key: messages[:40] for key, messages in inbox.items()},  # newest 40 shown
             "publications": published[:40],
             "routing": routing,
+            "subscription_defaults": {key: PROFILES[profile][1] for key, profile in RESIDENTS.items()},
             "logs": list(logs),
         }
 
@@ -267,10 +324,13 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/monitor":
             return self.send_json(snapshot())
+        if self.path == "/api/publisher-topics":
+            return self.send_json(publisher_topic_settings())
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publish", "/api/drop-acks", "/api/connection"):
+        if self.path not in ("/api/publish", "/api/drop-acks", "/api/connection",
+                             "/api/publisher-topics", "/api/resident-subscriptions"):
             return self.send_json({"error": "Unknown endpoint"}, 404)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
@@ -278,6 +338,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(set_drop_acks(data.get("resident"), data.get("enabled")))
             if self.path == "/api/connection":
                 return self.send_json(set_connection(data.get("resident"), data.get("connected")))
+            if self.path == "/api/publisher-topics":
+                return self.send_json(set_publisher_topic(data.get("area"), data.get("topic"),
+                                                          data.get("enabled")))
+            if self.path == "/api/resident-subscriptions":
+                return self.send_json(set_resident_subscription(data.get("resident"), data.get("topic"),
+                                                                data.get("subscribed")))
             self.send_json(publish(data.get("area"), data.get("topic"), data.get("title"),
                                    data.get("message"), data.get("priority", "WARNING")))
         except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR

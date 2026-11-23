@@ -16,6 +16,9 @@ class Storage:
                 topic TEXT NOT NULL,
                 PRIMARY KEY (subscriber_id, topic)
             );
+            CREATE TABLE IF NOT EXISTS initialized_subscriptions (
+                subscriber_id TEXT PRIMARY KEY NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS pending (
                 sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                 subscriber_id TEXT NOT NULL,
@@ -38,15 +41,23 @@ class Storage:
                 self.db.execute(f"DELETE FROM {table} WHERE topic NOT IN ({marks})",
                                 tuple(valid_topics))
 
-    def subscribe(self, subscriber_id, topics):
-        # Reconnecting adds topics; it never erases an existing subscription.
+    def subscribe(self, subscriber_id, topics, *, initialize=False):
         with self.db:
+            if initialize:
+                # Record that the defaults were applied so an empty list survives reconnecting.
+                cursor = self.db.execute(
+                    "INSERT OR IGNORE INTO initialized_subscriptions VALUES (?)",
+                    (subscriber_id,),
+                )
+                if cursor.rowcount == 0:
+                    return
             self.db.executemany(
                 "INSERT OR IGNORE INTO subscriptions VALUES (?, ?)",
                 [(subscriber_id, topic) for topic in topics],
             )
 
     def unsubscribe(self, subscriber_id, topic):
+        # Stop matching future alerts. Copies already queued still need an ACK.
         with self.db:
             self.db.execute(
                 "DELETE FROM subscriptions WHERE subscriber_id = ? AND topic = ?",
@@ -56,7 +67,7 @@ class Storage:
     def publish(self, topic, publisher, body):
         message_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
-        # One transaction queues every recipient before the publisher gets OK.
+        # Match the exact topic and queue each recipient before confirming the publish.
         with self.db:
             cursor = self.db.execute("""
                 INSERT INTO pending

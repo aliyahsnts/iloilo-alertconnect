@@ -1,11 +1,12 @@
 """Default topic subscriptions for the three classroom demo profiles."""
 
-# Every publisher posts alerts only.
+# These three alert keys are the full catalog used by the broker and dashboards.
 JARO_TOPICS = ("alerts.jaro.tabuc_suba",)
 LA_PAZ_TOPICS = ("alerts.lapaz.nabitasan",)
 CITYWIDE_TOPICS = ("alerts.citywide",)
 TOPICS = JARO_TOPICS + LA_PAZ_TOPICS + CITYWIDE_TOPICS
 
+# The subscription matrix defines where each resident starts.
 PROFILES = {
     "jaro-resident": ("Jaro Resident", JARO_TOPICS + CITYWIDE_TOPICS),
     "la-paz-resident": ("La Paz Resident", LA_PAZ_TOPICS + CITYWIDE_TOPICS),

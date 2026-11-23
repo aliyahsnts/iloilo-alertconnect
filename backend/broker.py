@@ -14,7 +14,7 @@ RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
 DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
-storage.remove_unknown_topics(TOPICS)
+storage.remove_unknown_topics(TOPICS)  # drops subscriptions/queued copies for topics that no longer exist
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
@@ -77,22 +77,30 @@ async def process(command, writer, session):
         elif role == "subscriber":
             subscriber_id = required_text(command, "subscriber_id")
             topics = command.get("topics")
+            initialize = command.get("initialize_topics", False)
+            listen = command.get("listen", True)
             if not isinstance(topics, list) or not all(
                 isinstance(t, str) and t.strip() for t in topics
             ):
                 raise ValueError("topics must be a list of nonempty text")
-            storage.subscribe(subscriber_id, [check_topic(t.strip()) for t in topics])
+            if not isinstance(initialize, bool) or not isinstance(listen, bool):
+                raise ValueError("initialize_topics and listen must be booleans")
+            storage.subscribe(subscriber_id, [check_topic(t.strip()) for t in topics],
+                              initialize=initialize)
             session["role"] = "subscriber"
             session["id"] = subscriber_id
-            online[subscriber_id] = writer
-            sent.pop(subscriber_id, None)  # new connection: resend everything unacked
-            backlog = storage.count_pending(subscriber_id)
-            print(f"{subscriber_id} connected"
-                  + (f": catching up on {backlog} queued message(s)" if backlog else ""))
+            # A dashboard edit can use its own connection while the resident keeps listening.
+            # Only a listening connection counts as "online" and gets queued messages pushed.
+            if listen:
+                online[subscriber_id] = writer
+                sent.pop(subscriber_id, None)  # new connection: resend everything unacked
+                backlog = storage.count_pending(subscriber_id)
+                print(f"{subscriber_id} connected"
+                      + (f": catching up on {backlog} queued message(s)" if backlog else ""))
         else:
             raise ValueError("role must be publisher or subscriber")
         await send(writer, {"type": "READY"})
-        if session["role"] == "subscriber":
+        if session["role"] == "subscriber" and online.get(session["id"]) is writer:
             await notify(session["id"])
         return
 
