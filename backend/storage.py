@@ -16,6 +16,9 @@ class Storage:
                 topic TEXT NOT NULL,
                 PRIMARY KEY (subscriber_id, topic)
             );
+            CREATE TABLE IF NOT EXISTS initialized_subscriptions (
+                subscriber_id TEXT PRIMARY KEY NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS pending (
                 sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                 subscriber_id TEXT NOT NULL,
@@ -38,9 +41,16 @@ class Storage:
                 self.db.execute(f"DELETE FROM {table} WHERE topic NOT IN ({marks})",
                                 tuple(valid_topics))
 
-    def subscribe(self, subscriber_id, topics):
-        # Reconnecting adds topics; it never erases an existing subscription.
+    def subscribe(self, subscriber_id, topics, *, initialize=False):
         with self.db:
+            if initialize:
+                # Remember initialization even when the resident later clears every topic.
+                cursor = self.db.execute(
+                    "INSERT OR IGNORE INTO initialized_subscriptions VALUES (?)",
+                    (subscriber_id,),
+                )
+                if cursor.rowcount == 0:
+                    return
             self.db.executemany(
                 "INSERT OR IGNORE INTO subscriptions VALUES (?, ?)",
                 [(subscriber_id, topic) for topic in topics],

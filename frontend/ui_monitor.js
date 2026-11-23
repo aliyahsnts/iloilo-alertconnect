@@ -105,6 +105,72 @@ function notificationCard(message) {
   return card;
 }
 
+async function updateResidentSubscription(key, topic, box, options) {
+  const subscribed = box.checked;
+  const notice = document.getElementById(`resident-${key}-subscription-notice`);
+  options.disabled = true;
+  notice.textContent = "Saving subscription…";
+  try {
+    const response = await fetch("/api/resident-subscriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resident: key, topic, subscribed }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    notice.textContent = (subscribed ? "Subscribed to " : "Unsubscribed from ") + topic;
+  } catch (error) {
+    box.checked = !subscribed;
+    notice.textContent = "Subscription change failed: " + error.message;
+  } finally {
+    options.disabled = false;
+    refreshMonitor();
+  }
+}
+
+function displayResidentSubscriptions(key, subscriberId, routing, defaults) {
+  const options = document.getElementById(`resident-${key}-subscription-options`);
+  const chips = document.getElementById(`resident-${key}-topics`);
+  const topics = Object.keys(routing);
+
+  // Build the controls once so polling leaves them in place while the resident uses them.
+  if (options.childElementCount === 0) {
+    for (const topic of topics) {
+      const row = document.createElement("label");
+      const box = document.createElement("input");
+      const name = document.createElement("code");
+      box.type = "checkbox";
+      box.value = topic;
+      name.textContent = topic;
+      row.append(box, name);
+      if (defaults.includes(topic)) {
+        const badge = document.createElement("span");
+        badge.className = "subscription-default";
+        badge.textContent = "Default";
+        row.append(badge);
+      }
+      box.addEventListener("change", () => updateResidentSubscription(key, topic, box, options));
+      options.append(row);
+    }
+  }
+
+  const subscribed = topics.filter((topic) => routing[topic].includes(subscriberId));
+  if (!options.disabled) {
+    for (const box of options.querySelectorAll("input")) {
+      box.checked = subscribed.includes(box.value);
+    }
+  }
+  chips.replaceChildren();
+  for (const topic of subscribed) {
+    const chip = document.createElement("span");
+    chip.className = "subscription-chip";
+    chip.classList.toggle("subscription-chip-default", defaults.includes(topic));
+    chip.textContent = topic;
+    chips.append(chip);
+  }
+  if (subscribed.length === 0) chips.textContent = "No topics";
+}
+
 // 4. Resident panels: status, counts, subscribed topics and inbox.
 function displayResidents(data) {
   for (const [key, subscriberId] of Object.entries(SUBSCRIBERS)) {
@@ -123,17 +189,7 @@ function displayResidents(data) {
       dropBox.checked = data.drop_acks[key];
     }
 
-    // Subscribed topics come from the broker's routing table.
-    const chips = document.getElementById(`resident-${key}-topics`);
-    chips.innerHTML = "";
-    for (const [topic, subscribers] of Object.entries(data.routing)) {
-      if (subscribers.includes(subscriberId)) {
-        const chip = document.createElement("span");
-        chip.className = "subscription-chip";
-        chip.textContent = topic;
-        chips.append(chip);
-      }
-    }
+    displayResidentSubscriptions(key, subscriberId, data.routing, data.subscription_defaults?.[key] || []);
 
     // Redraw the inbox but keep the scroll position.
     const inbox = document.getElementById(`resident-${key}-notifications`);
@@ -181,15 +237,20 @@ function displayMonitor(data) {
 }
 
 // 7. Request monitoring information from the Python web server.
+let latestMonitorRequest = 0;
 async function refreshMonitor() {
+  const request = ++latestMonitorRequest;
   try {
     const response = await fetch("/api/monitor");
     if (!response.ok) {
       throw new Error("Monitoring API unavailable");
     }
-    displayMonitor(await response.json());
+    const data = await response.json();
+    if (request === latestMonitorRequest) displayMonitor(data);
   } catch (error) {
-    setText("broker-status", "Broker: Monitoring API unavailable");
+    if (request === latestMonitorRequest) {
+      setText("broker-status", "Broker: Monitoring API unavailable");
+    }
   }
 }
 

@@ -419,9 +419,14 @@ main {
   padding: 2px 5px;
   background: var(--surface-3);
   color: var(--primary-text);
-  color: var(--primary-text);
   margin: 2px 4px 2px 0;
   font-family: monospace;
+}
+
+.subscription-chip-default,
+.subscription-default {
+  background: #174d48;
+  color: #d6fff8;
 }
 
 .inbox-empty {
@@ -443,15 +448,31 @@ main {
   font-weight: bold;
 }
 
+.subscriber-preferences fieldset {
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+
 .subscriber-preferences label {
-  display: inline-flex;
-  gap: 4px;
-  margin: 5px 10px 2px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
   align-items: center;
 }
 
-.subscriber-preferences .form-control {
-  margin-top: 7px;
+.subscriber-preferences label code {
+  overflow-wrap: anywhere;
+}
+
+.subscription-default {
+  margin-inline-start: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* Resident Notifications */

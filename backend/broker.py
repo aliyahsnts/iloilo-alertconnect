@@ -77,19 +77,26 @@ async def process(command, writer, session):
         elif role == "subscriber":
             subscriber_id = required_text(command, "subscriber_id")
             topics = command.get("topics")
+            initialize = command.get("initialize_topics", False)
+            listen = command.get("listen", True)
             if not isinstance(topics, list) or not all(
                 isinstance(t, str) and t.strip() for t in topics
             ):
                 raise ValueError("topics must be a list of nonempty text")
-            storage.subscribe(subscriber_id, [check_topic(t.strip()) for t in topics])
+            if not isinstance(initialize, bool) or not isinstance(listen, bool):
+                raise ValueError("initialize_topics and listen must be booleans")
+            storage.subscribe(subscriber_id, [check_topic(t.strip()) for t in topics],
+                              initialize=initialize)
             session["role"] = "subscriber"
             session["id"] = subscriber_id
-            online[subscriber_id] = writer
-            sent.pop(subscriber_id, None)  # new connection: resend everything unacked
+            # Subscription edits can use a short-lived connection alongside the listener.
+            if listen:
+                online[subscriber_id] = writer
+                sent.pop(subscriber_id, None)  # new connection: resend everything unacked
         else:
             raise ValueError("role must be publisher or subscriber")
         await send(writer, {"type": "READY"})
-        if session["role"] == "subscriber":
+        if session["role"] == "subscriber" and online.get(session["id"]) is writer:
             await notify(session["id"])
         return
 

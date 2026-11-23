@@ -52,10 +52,17 @@ def log(text):
 def connect(hello):
     """Open a connection to the broker and say HELLO. receive() raises if the broker refuses."""
     sock = socket.create_connection((DEFAULT_HOST, DEFAULT_PORT), timeout=3)
-    stream = sock.makefile("rb")
-    sock.sendall(encode(hello))
-    receive(stream)  # READY
-    return sock, stream
+    stream = None
+    try:
+        stream = sock.makefile("rb")
+        sock.sendall(encode(hello))
+        receive(stream)  # READY
+        return sock, stream
+    except (OSError, ValueError):
+        if stream is not None:
+            stream.close()
+        sock.close()
+        raise
 
 # ======= publishing =======================================
 
@@ -118,10 +125,33 @@ def publish(area, topic, title, message, priority):
 
 # ======= resident listeners (one thread each) =======================================
 
+def resident_hello(key, *, listen=True):
+    profile = RESIDENTS[key]
+    return {"type": "HELLO", "role": "subscriber", "subscriber_id": "web-" + profile,
+            "topics": list(PROFILES[profile][1]), "initialize_topics": True, "listen": listen}
+
+
+def set_resident_subscription(key, topic, subscribed):
+    if not isinstance(key, str) or key not in RESIDENTS:
+        raise ValueError("Unknown resident")
+    if topic not in TOPICS or not isinstance(subscribed, bool):
+        raise ValueError("Invalid subscription setting")
+
+    command = "SUBSCRIBE" if subscribed else "UNSUBSCRIBE"
+    hello = resident_hello(key, listen=False)
+    sock, stream = connect(hello)
+    with sock, stream:
+        sock.sendall(encode({"type": command, "topic": topic}))
+        if receive(stream).get("type") != command + "_OK":
+            raise OSError("Broker did not confirm the subscription change")
+
+    log(f"{hello['subscriber_id']} {'subscribed to' if subscribed else 'unsubscribed from'} {topic}")
+    return {"resident": key, "topic": topic, "subscribed": subscribed}
+
+
 def listen(key):
-    subscriber_id = "web-" + RESIDENTS[key]
-    hello = {"type": "HELLO", "role": "subscriber", "subscriber_id": subscriber_id,
-             "topics": list(PROFILES[RESIDENTS[key]][1])}
+    hello = resident_hello(key)
+    subscriber_id = hello["subscriber_id"]
     while True:
         try:
             sock, stream = connect(hello)
@@ -214,6 +244,7 @@ def snapshot():
             "inbox": {key: messages[:40] for key, messages in inbox.items()},
             "publications": published[:40],
             "routing": routing,
+            "subscription_defaults": {key: PROFILES[profile][1] for key, profile in RESIDENTS.items()},
             "logs": list(logs),
         }
 
@@ -246,7 +277,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publish", "/api/drop-acks", "/api/publisher-topics"):
+        if self.path not in ("/api/publish", "/api/drop-acks", "/api/publisher-topics",
+                             "/api/resident-subscriptions"):
             return self.send_json({"error": "Unknown endpoint"}, 404)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
@@ -255,6 +287,9 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/publisher-topics":
                 return self.send_json(set_publisher_topic(data.get("area"), data.get("topic"),
                                                           data.get("enabled")))
+            if self.path == "/api/resident-subscriptions":
+                return self.send_json(set_resident_subscription(data.get("resident"), data.get("topic"),
+                                                                data.get("subscribed")))
             self.send_json(publish(data.get("area"), data.get("topic"), data.get("title"),
                                    data.get("message"), data.get("priority", "WARNING")))
         except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR

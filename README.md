@@ -102,9 +102,11 @@ The HTTP and TCP broker checks covered all five routes, per-publisher toggles, r
 
 ## Subscriber behavior
 
-Each profile uses its name from the launch command as its stable subscriber ID. Use `--id` for a separate resident and repeat `--topic <key>` to opt into extra topics from the table. The broker's subscription registration is additive. Leaving out a previously added topic on a later run keeps that subscription. A second simultaneous connection using the same ID is rejected.
+In each resident panel, expand **Manage subscriptions** to check or clear any of the five topics. A **Default** badge identifies the profile's starting topics from the subscription matrix, even after a resident clears one. The **Subscribed** list and **Routing Table** show the active choices.
 
-If the connection drops, select **Connect** to recover pending notices. The dashboard saves received notices in `resident_notifications.db` and acknowledges each delivery after SQLite commits. An ACK confirms delivery to the inbox. A replay with the same ID is acknowledged again and appears only once. The current broker uses `hello`, `message`, and `ack` packets with `message_id` as the delivery key.
+The broker saves changes under the resident's stable ID in SQLite. It applies the defaults on the first connection and keeps later choices, including an empty subscription list, across reconnects and restarts. Changes affect future publications. Previously queued notices continue through normal delivery and acknowledgment.
+
+To test dynamic routing, check `relief.lapaz.nabitasan` in the Jaro resident panel and publish a new notice to that topic from the La Paz publisher. With all three residents online and their other choices at the defaults, all three receive it. Clear that topic for Jaro and publish a second notice. Only La Paz Resident and City Volunteer should receive the second notice.
 
 ## Source guide and verification
 
