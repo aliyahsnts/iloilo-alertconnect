@@ -16,7 +16,9 @@
 
 ---
 
-This project uses Python to send disaster alerts and advisories to residents in Iloilo City. Residents can subscribe to alerts for their barangay, other barangays, or the city.
+# Iloilo AlertConnect
+
+Iloilo AlertConnect is a broker-based publish-subscribe system, written in Python, that sends disaster alerts and advisories to residents of Iloilo City. Barangay and city disaster offices publish alerts to topics. Residents subscribe to alerts for their own barangay, other barangays, or the whole city, and receive every matching alert, even ones published while they were offline.
 
 ## Scenario
 
@@ -28,90 +30,230 @@ This project uses Python to send disaster alerts and advisories to residents in 
 
 Alert topics carry disaster warnings, evacuation instructions, and advisories. Each resident column shows a profile's default subscriptions.
 
-## How it will work
+## How it works
 
-```text
-Iloilo City CDRRMO --------\
-                            > Broker --> Matching subscribers
-Barangay BDRRMC ----------/     |
-                                 v
-                         Persistent storage
-                     (subscriptions and queues)
-```
+![Iloilo AlertConnect architecture: three publishers send alerts to topics on the broker, which stores subscriptions and pending queues in SQLite and delivers each topic to its subscribers](frontend/assets/architectural-diagram.png)
 
-1. A subscriber connects to the broker with a stable subscriber ID and registers their topics.
-2. A publisher sends an announcement with a topic to the broker.
-3. The broker saves a queued copy for each matching subscriber before confirming acceptance to the publisher.
-4. Online subscribers receive their queued messages. Messages for offline subscribers remain stored.
-5. A subscriber acknowledges each received message. The broker removes that subscriber's queued copy only after receiving the acknowledgment.
-6. When a subscriber reconnects, the broker sends any messages still waiting for acknowledgment.
+1. A subscriber connects to the broker with a stable subscriber ID and registers its topics.
+2. A publisher sends an alert with a topic to the broker.
+3. The broker saves a queued copy for each matching subscriber in SQLite **before** confirming acceptance to the publisher.
+4. Online subscribers receive their queued messages right away. Messages for offline subscribers stay stored.
+5. A subscriber acknowledges (ACKs) each message it receives. The broker deletes that subscriber's queued copy only after the ACK arrives.
+6. Any message still waiting for an ACK is resent every 5 seconds, and again whenever the subscriber reconnects.
 
-This gives at-least-once delivery: a message may arrive more than once if an acknowledgment is lost. Each message will have an ID so subscribers can recognize duplicates. Delivery applies to messages accepted by the broker while the subscriber has a registered subscription; subscribing later does not fetch older announcements.
+This gives **at-least-once delivery**: a message may arrive more than once if an ACK is lost, but it is never silently dropped. Every message has a unique ID, so subscribers can recognise and discard duplicates. Delivery covers messages published while the subscriber has a registered subscription. Subscribing to a topic later does not fetch older alerts.
 
-## Implementation
+## Concepts applied
 
-- Python broker, publisher client, and subscriber client in separate files.
-- Socket connections with JSON messages for publishing, subscribing, delivery, and acknowledgments.
-- SQLite storage for subscriptions and pending messages, so they can survive a broker restart.
-- Topic-based filtering using exact topic names.
-- Multiple publishers and subscribers connected at the same time.
+Section numbers refer to [Coulouris et al., _Distributed Systems: Concepts and Design_, 5th ed.](https://www.cdk5.net/)
 
-- **Indirect communication (6.1).** Publishers address topics rather than named residents (space uncoupling). The broker can queue messages for an already registered resident who is offline (time uncoupling).
-- **Topic-based filtering (6.3).** The broker uses case-sensitive topic keys. Matching on message attributes such as severity would be content-based filtering.
-- **TCP streams and marshalling (4.2–4.3).** Each packet is one UTF-8 JSON line. The resident reads a complete line from the TCP stream before decoding it.
-- **Message queues (6.4).** An unacknowledged delivery can be replayed. The inbox commits each message before the transport ACK and uses the message ID to prevent duplicate rows.
-
-Section numbers refer to [Coulouris et al., _Distributed Systems: Concepts and Design_, 5th ed.](https://www.cdk5.net/).
+- **Indirect communication (6.1).** Publishers address topics, not named residents (space uncoupling). The broker queues messages for a registered resident who is offline (time uncoupling).
+- **Topic-based filtering (6.3).** The broker matches exact, case-sensitive topic keys. Matching on message attributes such as severity would be content-based filtering.
+- **TCP streams and marshalling (4.2–4.3).** Each message is one UTF-8 JSON object on its own line. Receivers read a complete line from the TCP stream before decoding it.
+- **Message queues (6.4).** An unacknowledged delivery can be replayed. Subscribers use the message ID to avoid storing duplicates.
 
 ## Setup and run
 
-Run these commands in separate terminals from the project root.
+### Requirements
 
-1. Start the broker.
+- Python 3.10 or newer (developed on Python 3.11)
+- The packages in `backend/requirements.txt`
 
-   ```powershell
-   python backend/broker.py
-   ```
+### 1. Install the dependencies
 
-2. Start the web dashboard.
+From the project root:
 
-   ```powershell
-   python backend/web_server.py
-   ```
+```powershell
+pip install -r backend/requirements.txt
+```
 
-3. Open [the dashboard](http://127.0.0.1:8000/). Use **Publish to** to choose an enabled alert topic. Expand **Manage publishing topics** to check or clear the topics available to that publisher.
+### 2. Start the broker
 
-The default address is `127.0.0.1:8765`. All programs accept `--host` and `--port`. For a classroom LAN demo, start the broker with `--host 0.0.0.0` and point clients at the broker computer's LAN IP address. The broker accepts `--database path/to/file.db`; its default is `relief.db` in the current directory.
+Open a terminal in the project root and run:
 
-## Publisher topic updates
+```powershell
+python backend/broker.py
+```
 
-Jaro and La Paz can publish to their own alert topics. Iloilo CDRRMO can publish to all three, with **Citywide · Alerts** selected by default. All allowed topics start enabled. Changes to enabled topics last until the web server restarts.
+You should see `Broker running at 127.0.0.1:8765. Press Ctrl+C to stop.` Leave this terminal open. It prints the broker's connections, redeliveries, and ACKs.
 
-### Testing notes
+### 3. Start the web dashboard
 
-| Browser demo check                                                        | Expected result                                                                                                                                               |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open the dashboard after restarting the web server.                       | The Jaro and La Paz publisher panels each show one enabled topic. The Citywide panel shows three, with **Citywide · Alerts** marked as the default selection. |
-| Publish to **Tabuc Suba · Alerts** from the Citywide panel.               | With default subscriptions, Jaro Resident and City Volunteer receive the notice.                                                                              |
-| Clear **Tabuc Suba · Alerts** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts** if that topic is enabled.                                                                                    |
+Open a **second** terminal in the project root and run:
 
-## Subscriber behavior
+```powershell
+python backend/web_server.py
+```
 
-In each resident panel, expand **Manage subscriptions** to check or clear any of the three alert topics. A **Default** badge identifies the profile's starting topics from the subscription matrix, even after a resident clears one. The **Subscribed** list and **Routing Table** show the active choices.
+### 4. Open the dashboard
 
-The broker saves changes under the resident's stable ID in SQLite. It applies the defaults on the first connection and keeps later choices, including an empty subscription list, across reconnects and restarts. Changes affect future publications. Previously queued notices continue through normal delivery and acknowledgment.
+Go to <http://127.0.0.1:8000/>. The header should show **Broker: Running**, and all three resident panels should show **Online**.
 
-To test dynamic routing, check `alerts.lapaz.nabitasan` in the Jaro resident panel and publish a new notice to that topic from the La Paz publisher. With all three residents online and their other choices at the defaults, all three receive it. Clear that topic for Jaro and publish a second notice. Only La Paz Resident and City Volunteer should receive the second notice.
+### Stopping and resetting
 
-## Source guide and verification
+- To stop a program, press **Ctrl+C once** in its terminal and wait a second for it to exit.
+- Subscriptions and queued messages are stored in `database/broker.db`. They survive restarts on purpose.
+- To start a demo from a clean state, stop the broker, delete `database/broker.db`, then start the broker and the web server again. This also clears every queued message and any subscription changes.
 
-| File                                     | Purpose                                                                                      |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `broker.py`                              | Runs concurrent client sessions with asyncio, validates roles, and delivers queued messages. |
-| `storage.py`                             | Stores subscriptions and durable queues in SQLite transactions.                              |
-| `protocol.py`                            | Encodes and validates newline-delimited JSON frames, limited to 64 KiB.                      |
-| `publisher.py`                           | Provides interactive and single-announcement publishing.                                     |
-| `subscriber/resident_app.py`             | Displays the resident inbox and connection status.                                           |
-| `subscriber/subscriber_client.py`        | Registers topics, passes announcements to a callback, and acknowledges deliveries.           |
-| `subscriber/subscription_preferences.py` | Defines the exact topic keys for the three profiles.                                         |
-| `subscriber/notification_manager.py`     | Stores and deduplicates notifications in the local SQLite inbox.                             |
+### Optional: command-line clients
+
+These connect to the same broker, alongside the dashboard. Both accept `--host` and `--port` (default `127.0.0.1:8765`).
+
+```powershell
+# Send one alert, then exit
+python backend/publisher.py --name "Test Publisher" --topic alerts.citywide --message "Test alert"
+
+# Interactive mode: enter a topic and a message repeatedly
+python backend/publisher.py --name "Test Publisher"
+
+# Desktop resident app (customtkinter). Profiles: jaro-resident, la-paz-resident, city-volunteer
+python backend/resident_app.py jaro-resident
+```
+
+`resident_app.py` keeps its own inbox in `resident_notifications.db`. Its subscriber ID is the profile name (for example `jaro-resident`), which is separate from the dashboard's `web-jaro-resident`, so both can run at the same time.
+
+## Dashboard guide
+
+| Area                         | What it does                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Publisher panels**         | Three publishers. Choose a topic in **Publish to**, fill in the title and message, then **Publish to Broker**.                     |
+| **Manage publishing topics** | Turns a publisher's allowed topics on or off. These settings reset when the web server restarts.                                   |
+| **Disconnect / Reconnect**   | Really closes or reopens that resident's connection to the broker.                                                                 |
+| **Drop ACKs**                | The resident keeps incoming messages but stops acknowledging them, simulating a lost ACK.                                          |
+| **Waiting in broker queue**  | Lists the messages stored at the broker for that resident: _not delivered yet_ (resident offline) or _delivered, waiting for ACK_. |
+| **Manage subscriptions**     | Subscribes or unsubscribes the resident from any topic. **Default** marks the profile's starting topics. Changes are saved.        |
+| **Broker Monitor**           | Delivery statistics, and a routing table showing which resident is subscribed to each topic.                                       |
+| **Broker Log**               | Every delivery, ACK, redelivery, disconnection and reconnection, as seen by the dashboard's residents.                             |
+
+## Testing and demo
+
+Run these tests in order, starting from a clean state: stop the broker, delete `database/broker.db`, start the broker and the web server, then open the dashboard. Each test lists what to do and what you should see.
+
+### 1. Broker-based publish-subscribe system
+
+**Goal:** publishers and subscribers never talk to each other directly. Everything passes through the broker.
+
+1. In **Publisher 1 — Jaro**, click **Fill Demo Alert**, then **Publish to Broker**.
+   **Expected:**
+
+- The publisher shows **Sent to 2 subscriber(s).**, a count that comes from the broker's reply.
+- The alert appears in Resident A's and Resident C's inboxes.
+- The Broker Log shows, for each recipient: `Delivered alerts.jaro.tabuc_suba (…) to web-…`, then `… sent ACK for …`, then `Broker confirmed ACK: … removed from …'s queue`.
+  The publisher never names a resident. It sends to a topic, and the broker decides who receives it.
+
+### 2. Multiple publishers and subscribers
+
+**Goal:** several publishers and subscribers connected at the same time.
+
+1. Publish one alert from each of the three publisher panels.
+2. _(Optional)_ In a third terminal, run `python backend/resident_app.py city-volunteer` to add a desktop subscriber.
+3. _(Optional)_ In a fourth terminal, run `python backend/publisher.py --name "Test Publisher" --topic alerts.citywide --message "Hello from the CLI"`.
+   **Expected:**
+
+- The Broker Monitor shows **Online Clients: 3**, the three dashboard residents, each on its own TCP connection.
+- Every alert reaches every subscriber of its topic, whichever publisher sent it. A citywide alert reaches all three residents.
+- With the optional steps, the desktop app and all dashboard residents receive the CLI alert, and the CLI prints `Accepted … for N subscriber(s).`
+
+### 3. Topic-based filtering
+
+**Goal:** subscribers receive only the topics they are subscribed to.
+
+1. Publish a **Nabitasan · Alerts** notice from **Publisher 2 — La Paz**.
+2. In Resident A's panel, open **Manage subscriptions** and check `alerts.lapaz.nabitasan`.
+3. Publish a second La Paz notice.
+4. Uncheck `alerts.lapaz.nabitasan` for Resident A, then publish a third La Paz notice.
+   **Expected:**
+
+| Notice | Resident A (Jaro) | Resident B (La Paz) | Resident C (Volunteer) |
+| ------ | ----------------- | ------------------- | ---------------------- |
+| First  | —                 | ✓                   | ✓                      |
+| Second | ✓                 | ✓                   | ✓                      |
+| Third  | —                 | ✓                   | ✓                      |
+
+- The **Routing Table** and Resident A's **Subscribed** list update after each change.
+- Topics are exact and case-sensitive. Unknown topics are rejected:
+
+```powershell
+python backend/publisher.py --name Test --topic Alerts.Citywide --message x
+```
+
+prints `Publisher error: Unknown topic: Alerts.Citywide`.
+
+### 4. At-least-once delivery guarantees
+
+**Goal:** a message is kept and resent until the subscriber acknowledges it, and duplicates are handled.
+
+1. Tick **Drop ACKs** on Resident C.
+2. Publish a **Citywide · Alerts** notice from **Publisher 3 — Citywide**.
+3. Wait 10–15 seconds.
+4. Untick **Drop ACKs** on Resident C.
+   **Expected while Drop ACKs is on:**
+
+- The alert appears in Resident C's inbox **once**.
+- Resident C's **Waiting in broker queue** box lists it as _delivered, waiting for ACK_, and **Queued at broker** stays at 1.
+- About every 5 seconds the Broker Log shows `web-city-volunteer withheld ACK for …` and `Redelivery #2 of … to web-city-volunteer: duplicate dropped`, then #3, and so on. The broker terminal prints `Redelivered … to web-city-volunteer (attempt N, still no ACK)`.
+- **Duplicates Dropped** in the Broker Monitor increases with each redelivery.
+  **Expected after unticking:**
+
+- On the next redelivery the resident sends its ACK, and the Broker Log shows `Broker confirmed ACK: … removed from web-city-volunteer's queue`.
+- The queue box shows **Queue is empty.** and the inbox still has only one copy of the alert.
+  This shows both halves of the guarantee: the broker never gives up on an unacknowledged message, and the subscriber uses the message ID to discard the extra copies.
+
+### 5. Persistent/durable queues for offline subscribers
+
+**Goal:** queued messages are stored on disk and survive a broker crash or restart, not just a subscriber going offline.
+
+1. Click **Disconnect** on Resident A. Its status changes to **Disconnected** and the button to **Reconnect**.
+2. Publish two alerts from **Publisher 1 — Jaro**.
+3. Stop the broker: press **Ctrl+C** in its terminal, or close the terminal window to simulate a crash.
+4. While the broker is stopped, check the queue on disk. Either look at Resident A's queue box, which reads `broker.db` directly, or run:
+
+```powershell
+python -c "import sqlite3; [print(r) for r in sqlite3.connect('database/broker.db').execute('SELECT subscriber_id, topic, created_at FROM pending')]"
+```
+
+5. Start the broker again with `python backend/broker.py`. Leave Resident A disconnected for now.
+   **Expected:**
+
+- After step 2, Resident C receives both alerts immediately, while Resident A's queue box lists them as _not delivered yet_.
+- During step 4 the header shows **Broker: Stopped**, but both messages are still listed for `web-jaro-resident`. They exist only in `database/broker.db`, because the broker process is gone.
+- After step 5, Residents B and C reconnect on their own, and Resident A's queue still lists both messages.
+  A queue held only in memory would have been lost when the broker stopped. These messages survive because `storage.py` writes each queued copy to SQLite before the broker confirms the publish.
+
+### 6. Subscriber disconnection and reconnection with message catch-up
+
+**Goal:** a subscriber that comes back receives everything it missed, in order.
+
+Continue from test 5, with Resident A still disconnected and two messages queued.
+
+1. Publish one more alert from **Publisher 1 — Jaro**.
+2. Click **Reconnect** on Resident A.
+   **Expected:**
+
+- The Broker Log shows `web-jaro-resident connected: catching up on 3 queued message(s)`, and the broker terminal prints the same.
+- All three alerts appear in Resident A's inbox in publication order, each followed by an ACK in the log.
+- Resident A's queue box shows **Queue is empty.** and **Queued at broker** returns to 0.
+  **Optional, large backlog:** disconnect Resident A, publish 60 or more alerts, then reconnect. The whole backlog arrives within a few seconds and the queue returns to 0.
+
+## Source guide
+
+| File                                  | Purpose                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `backend/broker.py`                   | The broker. Handles concurrent clients with asyncio, routes alerts by topic, and resends unACKed ones. |
+| `backend/storage.py`                  | SQLite storage for subscriptions and per-subscriber durable queues.                                    |
+| `backend/protocol.py`                 | Encodes and validates newline-delimited JSON messages, limited to 64 KiB each.                         |
+| `backend/subscription_preferences.py` | The topic list and the three subscriber profiles with their default topics.                            |
+| `backend/publisher.py`                | Command-line publisher, for one alert or interactive use.                                              |
+| `backend/subscriber.py`               | Subscriber client: registers topics, receives alerts, and sends ACKs.                                  |
+| `backend/resident_app.py`             | Desktop resident app (customtkinter) built on `subscriber.py`.                                         |
+| `backend/notification_manager.py`     | The desktop app's local SQLite inbox, which ignores duplicate message IDs.                             |
+| `backend/alert_manager.py`            | Topic and alert text validation helpers.                                                               |
+| `backend/web_server.py`               | Serves the dashboard and runs its three publishers and three resident subscribers.                     |
+| `frontend/`                           | Dashboard page (`index.html`), styles, and the monitoring script (`ui_monitor.js`).                    |
+| `database/broker.db`                  | Created by the broker on first run. Holds subscriptions and queued messages.                           |
+
+## Known limitations
+
+- The broker and web server always run on `127.0.0.1` (ports 8765 and 8000). Only the command-line clients accept `--host` and `--port`.
+- Dashboard inboxes, published-alert lists, statistics, and publisher topic settings are kept in the web server's memory and reset when it restarts. The broker's queues and subscriptions are not affected.
+- Subscribing to a topic does not fetch alerts that were published before the subscription.
