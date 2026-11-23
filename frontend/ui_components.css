@@ -1,13 +1,13 @@
-/* Iloilo ReliefConnect - Shared UI Components */
+/* ui_components.css - the styles for each part of the dashboard */
 
-/* Application Header */
+/* header at the top of the page */
 .app-header {
   background: var(--main-header);
   color: var(--header-text);
   padding: var(--panel-padding) var(--page-padding);
 }
 
-/* Brand */
+/* logo and logo text */
 .brand {
   display: flex;
   align-items: flex-end;
@@ -70,7 +70,7 @@
   color: white;
 }
 
-/* Panels and Section Headers */
+/* panels and their colored headers */
 .panel {
   background: var(--panel-background);
   border: 1px solid var(--border-color);
@@ -106,7 +106,7 @@
   padding: var(--panel-padding);
 }
 
-/* Buttons */
+/* buttons */
 .btn {
   background: var(--button-background);
   color: var(--primary-text);
@@ -124,7 +124,7 @@
   cursor: not-allowed;
 }
 
-/* Forms */
+/* form fields */
 .form-group {
   margin-bottom: var(--field-gap);
   min-width: 0;
@@ -163,7 +163,7 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* Tables */
+/* tables */
 .table-wrapper {
   overflow-x: auto;
 }
@@ -199,7 +199,7 @@ input:focus-visible {
   text-align: center;
 }
 
-/* Status Indicators */
+/* status labels (online, offline, broker status) */
 .status {
   display: inline-block;
   padding: 3px 8px;
@@ -210,7 +210,7 @@ input:focus-visible {
   white-space: nowrap;
 }
 
-/* Alert Severity */
+/* alert priority badges */
 .severity {
   display: inline-block;
   padding: 3px 8px;
@@ -233,7 +233,7 @@ input:focus-visible {
   color: #111111;
 }
 
-/* Main Layout */
+/* main page layout */
 main {
   max-width: 1500px;
   margin: auto;
@@ -256,7 +256,7 @@ main {
   text-transform: uppercase;
 }
 
-/* Dashboard Layouts */
+/* grids for the publisher, resident and monitor panels */
 .publishers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -275,7 +275,7 @@ main {
   gap: var(--panel-gap);
 }
 
-/* Publisher Dashboard */
+/* publisher panels */
 .publish-destination {
   min-width: 0;
   margin-bottom: 6px;
@@ -330,7 +330,7 @@ main {
   margin: 0;
 }
 
-/* Push each Default tag to the far right of its row */
+/* push each default tag to the far right of its row */
 .publisher-topics .default-topic {
   margin-inline-start: auto;
 }
@@ -371,7 +371,7 @@ main {
   font-size: 13px;
 }
 
-/* Resident Dashboard */
+/* resident panels */
 .resident-panel {
   display: flex;
   flex-direction: column;
@@ -482,7 +482,7 @@ main {
   font-weight: 700;
 }
 
-/* Broker queue list (per resident) */
+/* the "waiting in broker queue" box in each resident panel */
 .queue-box {
   border: 1px solid var(--border-color);
   background: var(--surface-2);
@@ -511,7 +511,7 @@ main {
   font-family: var(--font-family);
 }
 
-/* Resident Notifications */
+/* resident inbox and alert cards */
 .inbox {
   max-height: 320px;
   overflow-y: auto;
@@ -542,7 +542,7 @@ main {
   color: var(--secondary-text);
 }
 
-/* Broker Monitor */
+/* broker monitor tables */
 .monitor-table td:last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -571,7 +571,7 @@ main {
   font-size: 13px;
 }
 
-/* Broker Logs */
+/* broker log box */
 .log-box {
   border: 1px solid var(--border-color);
   padding: 10px;
@@ -585,7 +585,7 @@ main {
   color: var(--primary-text);
 }
 
-/* Notices (publisher form messages) */
+/* small notices, like "Sent to 2 subscriber(s)." under a form */
 .notice {
   margin: 10px 0 0;
   font-size: 12px;
@@ -596,7 +596,7 @@ main {
   display: none;
 }
 
-/* Responsive Layout */
+/* fewer columns on smaller screens */
 @media (max-width: 1050px) {
   .publishers,
   .residents {

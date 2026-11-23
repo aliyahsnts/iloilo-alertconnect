@@ -1,7 +1,5 @@
 # broker.py
-# The topic-based message broker. Publishers and subscribers connect to it over TCP.
-# At-least-once delivery: a message stays in storage until the subscriber ACKs it,
-# and unacknowledged messages are re-sent every RETRY_SECONDS.
+# this file contains the topic-based message broker. publishers and subscribers connect to it over TCP. it observes at-least-once delivery (a message stays in storage until the subscriber ACKs it, and unacknowledged messages are re-sent every RETRY_SECONDS).
 
 import asyncio
 
@@ -12,7 +10,8 @@ from subscription_preferences import TOPICS
 RETRY_SECONDS = 5  # how long to wait before retrying an alert without an ACK
 
 storage = Storage(DEFAULT_DB_PATH)
-storage.remove_unknown_topics(TOPICS)  # drops subscriptions/queued copies for topics that no longer exist
+storage.reset_presence()  # the broker just started, so nobody is connected yet
+storage.remove_unknown_topics(TOPICS)  # drops subscriptions and queued copies for topics that no longer exist
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
@@ -20,7 +19,7 @@ attempts = {}  # (subscriber_id, message_id) -> times pushed, so redeliveries ca
 
 # ======= main functions =======================================
 
-# check_topic - the broker only accepts the topics listed in subscription_preferences.py
+# check_topic - only accept the topics listed in subscription_preferences.py
 def check_topic(topic):
     if topic not in TOPICS:
         raise ValueError(f"Unknown topic: {topic}")
@@ -31,7 +30,7 @@ async def send(writer, message):
     writer.write(encode(message))
     await writer.drain()
 
-# notify - push every queued message this subscriber has not yet been sent
+# notify - push every queued message this subscriber has not been sent yet
 async def notify(subscriber_id):
     writer = online.get(subscriber_id)
     if writer is None or writer.is_closing():
@@ -48,7 +47,7 @@ async def notify(subscriber_id):
                 if attempts[key] > 1:
                     print(f"Redelivered {message_id[:8]} to {subscriber_id} "
                           f"(attempt {attempts[key]}, still no ACK)")
-                # Any notification pass can send a publication that's still in progress.
+                # any notify pass can send a publication that's still in progress
                 if message_id in sending:
                     sending[message_id].add(subscriber_id)
     except OSError:
@@ -87,20 +86,21 @@ async def process(command, writer, session):
                               initialize=initialize)
             session["role"] = "subscriber"
             session["id"] = subscriber_id
-            # A subscription change can use its own connection while the resident keeps listening.
-            # Only a listening connection counts as "online" and gets queued messages pushed.
+            # a subscription change can use its own connection while the resident keeps listening.
+            # only a listening connection counts as online and gets queued messages pushed.
             backlog = 0
             if listen:
                 online[subscriber_id] = writer
+                storage.set_online(subscriber_id, True)
                 sent.pop(subscriber_id, None)  # new connection: resend everything unacked
                 backlog = storage.count_pending(subscriber_id)
                 print(f"{subscriber_id} connected"
                       + (f": catching up on {backlog} queued message(s)" if backlog else ""))
         else:
             raise ValueError("role must be publisher or subscriber")
-        # READY tells a subscriber how many queued messages are about to catch it up.
-        await send(writer, {"type": "READY"} if role == "publisher"
-                   else {"type": "READY", "queued": backlog})
+        # READY also tells a subscriber its topics and how many queued messages are about to catch it up
+        await send(writer, {"type": "READY"} if role == "publisher" else
+                   {"type": "READY", "queued": backlog, "topics": storage.topics_for(subscriber_id)})
         if session["role"] == "subscriber" and online.get(session["id"]) is writer:
             await notify(session["id"])
         return
@@ -114,13 +114,14 @@ async def process(command, writer, session):
         topic = check_topic(required_text(command, "topic"))
         body = required_text(command, "body", maximum=1000)
         message_id, recipients = storage.publish(topic, session["name"], body)
-        # Offline recipients keep their queued copies. Count each successful send once.
+        # offline recipients keep their queued copies. count each successful send once.
         reached = sending[message_id] = set()
         try:
             for subscriber_id in list(online):
                 await notify(subscriber_id)
         finally:
             del sending[message_id]
+        storage.record_sent(message_id, len(reached))
         print(f"{session['name']} published {topic} ({message_id[:8]}): sent to {len(reached)} "
               f"online subscriber(s), queued for {recipients - len(reached)} offline")
         await send(writer, {"type": "PUBLISHED", "message_id": message_id,
@@ -141,10 +142,10 @@ async def process(command, writer, session):
             print(f"ACK from {session['id']} for {message_id[:8]}: removed from queue")
             # echo the ID so the subscriber can see which message the broker released
             await send(writer, {"type": "ACK_OK", "message_id": message_id})
-            # Catch-up: pending() sends 50 at a time, so each ACK lets the next queued one out.
+            # catch-up: pending() sends 50 at a time, so each ACK lets the next queued one out
             await notify(session["id"])
             return
-        await send(writer, {"type": kind + "_OK"})
+        await send(writer, {"type": kind + "_OK", "topics": storage.topics_for(session["id"])})
 
     else:
         raise ValueError(f"Unknown command: {kind}")
@@ -167,6 +168,7 @@ async def handle_client(reader, writer):
         # only remove this connection, not a newer one with the same ID
         if session.get("role") == "subscriber" and online.get(session["id"]) is writer:
             del online[session["id"]]
+            storage.set_online(session["id"], False)
             print(f"{session['id']} disconnected: new messages will wait in its queue")
         writer.close()
 

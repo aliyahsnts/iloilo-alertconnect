@@ -12,7 +12,7 @@
   </head>
 
   <body>
-    <!-- Application Header -->
+    <!-- header: logo, tagline and broker status -->
     <header class="app-header">
       <div class="app-header-inner">
         <div class="brand">
@@ -38,11 +38,11 @@
     </header>
 
     <main>
-      <!-- Publisher Dashboards -->
+      <!-- publisher panels -->
       <section class="section">
         <h2 class="section-heading">Publisher Dashboards</h2>
         <div class="publishers">
-          <!-- Jaro Publisher -->
+          <!-- jaro publisher -->
           <section class="panel">
             <h3 class="panel-header publisher-header" id="publisher-jaro-title">
               Publisher 1 — Jaro
@@ -150,7 +150,7 @@
             </div>
           </section>
 
-          <!-- La Paz Publisher -->
+          <!-- la paz publisher -->
           <section class="panel">
             <h3
               class="panel-header publisher-header"
@@ -265,7 +265,7 @@
             </div>
           </section>
 
-          <!-- Citywide Publisher -->
+          <!-- citywide publisher (Iloilo CDRRMO) -->
           <section class="panel">
             <h3
               class="panel-header publisher-header"
@@ -384,11 +384,11 @@
         </div>
       </section>
 
-      <!-- Resident Dashboards -->
+      <!-- resident panels -->
       <section class="section">
         <h2 class="section-heading">Resident Dashboards</h2>
         <div class="residents">
-          <!-- Resident A -->
+          <!-- resident a -->
           <section class="panel resident-panel">
             <div class="panel-header resident-header resident-top">
               <span id="resident-a-title">Resident A — Jaro</span>
@@ -448,7 +448,7 @@
             </div>
           </section>
 
-          <!-- Resident B -->
+          <!-- resident b -->
           <section class="panel resident-panel">
             <div class="panel-header resident-header resident-top">
               <span id="resident-b-title">Resident B — La Paz</span>
@@ -508,7 +508,7 @@
             </div>
           </section>
 
-          <!-- Resident C -->
+          <!-- resident c -->
           <section class="panel resident-panel">
             <div class="panel-header resident-header resident-top">
               <span id="resident-c-title">Resident C — City Volunteer</span>
@@ -570,7 +570,7 @@
         </div>
       </section>
 
-      <!-- Broker Monitor -->
+      <!-- broker monitor: stats and routing table -->
       <section class="panel">
         <h2 class="panel-header monitor-header">Broker Monitor</h2>
         <div class="panel-body monitor-columns">
@@ -659,7 +659,70 @@
         </div>
       </section>
 
-      <!-- Broker Log (full width) -->
+      <!-- terminal clients: publishers and subscribers started from a terminal
+           (publisher.py / subscriber.py) instead of from this dashboard -->
+      <section class="panel">
+        <h2 class="panel-header monitor-header">Terminal Clients</h2>
+        <div class="panel-body monitor-columns">
+          <div class="table-wrapper">
+            <h3 class="subsection-title">
+              Terminal Subscribers (<span id="terminal-subscriber-count">0</span
+              >)
+            </h3>
+            <table class="data-table small-table">
+              <thead>
+                <tr>
+                  <th>Subscriber ID</th>
+                  <th>Status</th>
+                  <th>Topics</th>
+                  <th>Queued</th>
+                </tr>
+              </thead>
+              <tbody id="terminal-subscribers">
+                <tr>
+                  <td colspan="4" class="empty-message">
+                    No terminal subscribers yet. Run
+                    <code>python backend/subscriber.py jaro-resident</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrapper">
+            <h3 class="subsection-title">
+              Alerts from Terminal Publishers (<span
+                id="terminal-publication-count"
+                >0</span
+              >)
+            </h3>
+            <table class="data-table small-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Publisher</th>
+                  <th>Topic</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="terminal-publications">
+                <tr>
+                  <td colspan="5" class="empty-message">
+                    No terminal alerts yet. Run
+                    <code
+                      >python backend/publisher.py --name "…" --topic …
+                      --message "…"</code
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- broker log (full width) -->
       <section class="panel">
         <h2 class="panel-header log-header">Broker Log</h2>
         <div class="panel-body">
@@ -671,14 +734,14 @@
     </main>
 
     <script>
-      // Publisher forms: send each alert to web_server.py, which passes it to the broker.
+      // publisher forms: send each alert to web_server.py, which passes it to the broker
       const AREA_NAMES = {
         jaro: "Tabuc Suba",
         lapaz: "Nabitasan",
         citywide: "Citywide",
       };
       const topicArea = (topic) => topic.split(".")[1];
-      // Each option pairs a readable label with the exact topic key sent to the broker.
+      // each option pairs a readable label with the exact topic key sent to the broker
       const topicLabel = (topic) => AREA_NAMES[topicArea(topic)] + " · Alerts";
       const publisherSettings = fetch("/api/publisher-topics").then(
         async (response) => {
@@ -716,7 +779,7 @@
               ? options
               : [new Option("No topics enabled", "")]),
           );
-          // Keep the current choice when enabled. Fall back to a preset when it is cleared.
+          // keep the current choice if it's still enabled. otherwise fall back to the default
           if (enabledTopics.includes(previousTopic))
             topicPicker.value = previousTopic;
           else if (enabledTopics.includes(preferredTopic))
@@ -738,7 +801,7 @@
               box.checked = enabledTopics.includes(topic);
               name.textContent = topicLabel(topic);
               label.append(box, name);
-              // Every topic a publisher may post to is one of its defaults.
+              // every topic a publisher can post to is one of its defaults
               const badge = document.createElement("span");
               badge.className = "default-topic";
               badge.textContent = "Default";
@@ -746,7 +809,7 @@
               controls.appendChild(label);
               box.addEventListener("change", async function () {
                 const wanted = box.checked;
-                // Wait for the server before rebuilding the choices or allowing a publish.
+                // wait for the server before rebuilding the choices or allowing a publish
                 controls.disabled = true;
                 updatePreview();
                 try {
@@ -827,8 +890,8 @@
         });
       });
 
-      // Drop ACKs: the resident keeps messages but stops acknowledging them,
-      // so the broker keeps them queued and resends them (at-least-once demo).
+      // drop ACKs: the resident keeps messages but stops acknowledging them,
+      // so the broker keeps them queued and resends them (at-least-once demo)
       document.querySelectorAll("[data-drop-acks]").forEach(function (box) {
         box.addEventListener("change", async function () {
           const wanted = box.checked;
@@ -856,8 +919,8 @@
         });
       });
 
-      // Disconnect / Reconnect: really closes (or reopens) this resident's broker connection.
-      // While it is offline, the broker keeps its alerts in the durable SQLite queue.
+      // disconnect / reconnect: really closes (or reopens) this resident's broker connection.
+      // while it's offline, the broker keeps its alerts in the durable SQLite queue.
       document.querySelectorAll("[data-connection]").forEach(function (button) {
         button.addEventListener("click", async function () {
           const reconnect = button.dataset.paused === "true";

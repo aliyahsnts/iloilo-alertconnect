@@ -1,7 +1,7 @@
-/* Iloilo ReliefConnect - Broker Monitoring */
-// Asks web_server.py for the latest broker data every 3 seconds and fills in the dashboard.
+// ui_monitor.js
+// asks web_server.py for the latest data every 3 seconds and fills in the dashboard.
 
-// Resident panel -> subscriber ID used by web_server.py
+// resident panel -> subscriber ID used by web_server.py
 const SUBSCRIBERS = {
   a: "web-jaro-resident",
   b: "web-la-paz-resident",
@@ -10,7 +10,7 @@ const SUBSCRIBERS = {
 
 const PUBLISHER_AREAS = ["jaro", "lapaz", "citywide"];
 
-// 1. Match the HTML element IDs with the backend data names.Fields the backend doesn't send yet just stay as blank "—".
+// 1. match the HTML element IDs with the backend data names. fields the backend doesn't send yet just stay as blank "—".
 const monitorFields = {
   "online-clients": "online_clients",
   "disconnected-clients": "disconnected_clients",
@@ -26,7 +26,7 @@ const monitorFields = {
   "broker-uptime": "broker_uptime",
 };
 
-// Helpers. textContent is used everywhere so alert text can't inject HTML.
+// helpers. textContent is used everywhere so alert text can't inject HTML.
 function setText(id, value) {
   document.getElementById(id).textContent = value;
 }
@@ -46,7 +46,7 @@ function showEmptyRow(tbody, columns, text) {
   cell.textContent = text;
 }
 
-// The server builds bodies as "[WARNING] Title\n\nMessage", so split them back apart.
+// the server builds bodies as "[WARNING] Title\n\nMessage", so split them back apart
 function splitBody(body) {
   const match = body.match(/^\[(\w+)\] (.*)\n\n([\s\S]*)$/);
   if (!match) {
@@ -55,7 +55,7 @@ function splitBody(body) {
   return { priority: match[1], title: match[2], message: match[3] };
 }
 
-// 2. Published Alerts table under each publisher.
+// 2. the published alerts table under each publisher
 function displayPublications(publications) {
   for (const area of PUBLISHER_AREAS) {
     const mine = publications.filter((p) => p.area === area);
@@ -77,7 +77,7 @@ function displayPublications(publications) {
   }
 }
 
-// 3. One notification card in a resident's inbox.
+// 3. one alert card in a resident's inbox
 function notificationCard(message) {
   const { priority, title, message: text } = splitBody(message.body);
 
@@ -118,7 +118,8 @@ async function updateResidentSubscription(key, topic, box, options) {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
-    notice.textContent = (subscribed ? "Subscribed to " : "Unsubscribed from ") + topic;
+    notice.textContent =
+      (subscribed ? "Subscribed to " : "Unsubscribed from ") + topic;
   } catch (error) {
     box.checked = !subscribed;
     notice.textContent = "Subscription change failed: " + error.message;
@@ -129,11 +130,13 @@ async function updateResidentSubscription(key, topic, box, options) {
 }
 
 function displayResidentSubscriptions(key, subscriberId, routing, defaults) {
-  const options = document.getElementById(`resident-${key}-subscription-options`);
+  const options = document.getElementById(
+    `resident-${key}-subscription-options`,
+  );
   const chips = document.getElementById(`resident-${key}-topics`);
   const topics = Object.keys(routing);
 
-  // Build the controls once so polling leaves them in place while the resident uses them.
+  // build the checkboxes once, so the 3-second refresh doesn't redraw them while someone is clicking
   if (options.childElementCount === 0) {
     for (const topic of topics) {
       const row = document.createElement("label");
@@ -143,19 +146,23 @@ function displayResidentSubscriptions(key, subscriberId, routing, defaults) {
       box.value = topic;
       name.textContent = topic;
       row.append(box, name);
-      // The badge stays visible when the resident unchecks one of their defaults.
+      // the default badge stays even when the resident unchecks that topic
       if (defaults.includes(topic)) {
         const badge = document.createElement("span");
         badge.className = "subscription-default";
         badge.textContent = "Default";
         row.append(badge);
       }
-      box.addEventListener("change", () => updateResidentSubscription(key, topic, box, options));
+      box.addEventListener("change", () =>
+        updateResidentSubscription(key, topic, box, options),
+      );
       options.append(row);
     }
   }
 
-  const subscribed = topics.filter((topic) => routing[topic].includes(subscriberId));
+  const subscribed = topics.filter((topic) =>
+    routing[topic].includes(subscriberId),
+  );
   if (!options.disabled) {
     for (const box of options.querySelectorAll("input")) {
       box.checked = subscribed.includes(box.value);
@@ -165,14 +172,17 @@ function displayResidentSubscriptions(key, subscriberId, routing, defaults) {
   for (const topic of subscribed) {
     const chip = document.createElement("span");
     chip.className = "subscription-chip";
-    chip.classList.toggle("subscription-chip-default", defaults.includes(topic));
+    chip.classList.toggle(
+      "subscription-chip-default",
+      defaults.includes(topic),
+    );
     chip.textContent = topic;
     chips.append(chip);
   }
   if (subscribed.length === 0) chips.textContent = "No topics";
 }
 
-// 4. Resident panels: status, counts, subscribed topics and inbox.
+// 4. resident panels: status, counts, topics, queue and inbox
 function displayResidents(data) {
   for (const [key, subscriberId] of Object.entries(SUBSCRIBERS)) {
     const messages = data.inbox[key];
@@ -183,14 +193,14 @@ function displayResidents(data) {
       data.subscribers[key] ? "Online" : paused ? "Disconnected" : "Offline",
     );
 
-    // Disconnect / Reconnect button follows the server's state.
+    // the disconnect / reconnect button follows the server's state
     const connButton = document.getElementById(`resident-${key}-connection`);
     if (connButton && !connButton.disabled) {
       connButton.dataset.paused = paused ? "true" : "false";
       connButton.textContent = paused ? "Reconnect" : "Disconnect";
     }
 
-    // Messages still stored at the broker for this resident (not yet ACKed).
+    // messages still stored at the broker for this resident (not ACKed yet)
     const queue = (data.queue_items && data.queue_items[key]) || [];
     const inInbox = new Set(messages.map((m) => m.message_id));
     const list = document.getElementById(`resident-${key}-queue`);
@@ -204,7 +214,7 @@ function displayResidents(data) {
     }
     for (const item of queue) {
       const li = document.createElement("li");
-      // Delivered but not ACKed (Drop ACKs) vs. never delivered (resident offline).
+      // delivered but not ACKed (drop ACKs) vs never delivered (resident offline)
       const state = inInbox.has(item.message_id)
         ? "delivered, waiting for ACK"
         : "not delivered yet";
@@ -221,15 +231,20 @@ function displayResidents(data) {
     setText(`resident-${key}-received`, data.received_by_subscriber[key]);
     setText(`resident-${key}-queued`, data.queued_by_subscriber[key]);
 
-    // Keep the Drop ACKs box in step with the server (e.g. after a page reload).
+    // keep the drop ACKs box in step with the server (e.g. after a page reload)
     const dropBox = document.getElementById(`resident-${key}-drop-acks`);
     if (dropBox && !dropBox.disabled && data.drop_acks) {
       dropBox.checked = data.drop_acks[key];
     }
 
-    displayResidentSubscriptions(key, subscriberId, data.routing, data.subscription_defaults?.[key] || []);
+    displayResidentSubscriptions(
+      key,
+      subscriberId,
+      data.routing,
+      data.subscription_defaults?.[key] || [],
+    );
 
-    // Redraw the inbox but keep the scroll position.
+    // redraw the inbox but keep the scroll position
     const inbox = document.getElementById(`resident-${key}-notifications`);
     const scroll = inbox.scrollTop;
     inbox.innerHTML = "";
@@ -243,7 +258,7 @@ function displayResidents(data) {
   }
 }
 
-// 5. Routing table: which resident is subscribed to each topic.
+// 5a. routing table: which resident is subscribed to each topic
 function displayRouting(routing) {
   const tbody = document.getElementById("routing-table");
   tbody.innerHTML = "";
@@ -257,7 +272,58 @@ function displayRouting(routing) {
   }
 }
 
-// 6. Display everything the backend sent.
+// 5b. terminal clients: subscribers and publishers started with subscriber.py / publisher.py
+function displayTerminalClients(data) {
+  const subscribers = data.terminal_subscribers || [];
+  const subBody = document.getElementById("terminal-subscribers");
+  setText("terminal-subscriber-count", subscribers.length);
+  if (subscribers.length === 0) {
+    showEmptyRow(
+      subBody,
+      4,
+      "No terminal subscribers yet. Run python backend/subscriber.py jaro-resident",
+    );
+  } else {
+    subBody.innerHTML = "";
+    for (const s of subscribers) {
+      const status = s.online
+        ? "Online"
+        : "Offline" +
+          (s.last_seen
+            ? " since " + new Date(s.last_seen).toLocaleTimeString()
+            : "");
+      addRow(subBody, [
+        s.subscriber_id,
+        status,
+        s.topics.join(", ") || "none",
+        s.queued,
+      ]);
+    }
+  }
+
+  const alerts = data.terminal_publications || [];
+  const pubBody = document.getElementById("terminal-publications");
+  setText("terminal-publication-count", alerts.length);
+  if (alerts.length === 0) {
+    showEmptyRow(pubBody, 5, "No terminal alerts yet.");
+    return;
+  }
+  pubBody.innerHTML = "";
+  for (const p of alerts) {
+    const sent = p.sent ?? 0;
+    addRow(pubBody, [
+      p.message_id.slice(0, 8),
+      p.publisher,
+      p.topic,
+      splitBody(p.body).title,
+      "Sent to " +
+        sent +
+        (p.recipients > sent ? ", queued " + (p.recipients - sent) : ""),
+    ]);
+  }
+}
+
+// 6. show everything the backend sent
 function displayMonitor(data) {
   setText("broker-status", "Broker: " + (data.running ? "Running" : "Stopped"));
 
@@ -270,11 +336,12 @@ function displayMonitor(data) {
   displayPublications(data.publications);
   displayResidents(data);
   displayRouting(data.routing);
+  displayTerminalClients(data);
 
   setText("broker-log", data.logs.join("\n") || "No broker events yet.");
 }
 
-// 7. Request monitoring information from the Python web server.
+// 7. ask the web server for the latest data
 let latestMonitorRequest = 0;
 async function refreshMonitor() {
   const request = ++latestMonitorRequest;
@@ -292,6 +359,6 @@ async function refreshMonitor() {
   }
 }
 
-// 8. Get monitoring data when the page opens, then every 3 seconds.
+// 8. get the data when the page opens, then every 3 seconds
 refreshMonitor();
 setInterval(refreshMonitor, 3000);
