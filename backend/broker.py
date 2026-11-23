@@ -14,6 +14,7 @@ RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
 DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
+# Clean up saved subscriptions and queues for topics removed from the catalog.
 storage.remove_unknown_topics(TOPICS)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
@@ -89,7 +90,7 @@ async def process(command, writer, session):
                               initialize=initialize)
             session["role"] = "subscriber"
             session["id"] = subscriber_id
-            # Subscription edits can use a short-lived connection alongside the listener.
+            # A dashboard edit can use its own connection while the resident keeps listening.
             if listen:
                 online[subscriber_id] = writer
                 sent.pop(subscriber_id, None)  # new connection: resend everything unacked

@@ -143,6 +143,7 @@ function displayResidentSubscriptions(key, subscriberId, routing, defaults) {
       box.value = topic;
       name.textContent = topic;
       row.append(box, name);
+      // The badge stays visible when the resident unchecks one of their defaults.
       if (defaults.includes(topic)) {
         const badge = document.createElement("span");
         badge.className = "subscription-default";

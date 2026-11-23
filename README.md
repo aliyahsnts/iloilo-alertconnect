@@ -16,19 +16,17 @@
 
 ---
 
-This project uses Python to send relief operation announcements to residents in Iloilo City. Residents can subscribe to their barangay's topic to receive updates about relief distribution schedules, pickup locations, and other announcements. They can also subscribe to other barangays if they want to receive those updates.
+This project uses Python to send disaster alerts and advisories to residents in Iloilo City. Residents can subscribe to alerts for their barangay, other barangays, or the city.
 
 ## Scenario
 
-| Publisher               | Topic                    | Jaro Resident | La Paz Resident | City Volunteer |
-| ----------------------- | ------------------------ | ------------- | --------------- | -------------- |
-| Brgy. Tabuc Suba BDRRMC | `relief.jaro.tabuc_suba` | ✓             | —               | ✓              |
-| Brgy. Tabuc Suba BDRRMC | `alerts.jaro.tabuc_suba` | ✓             | —               | ✓              |
-| Brgy. Nabitasan BDRRMC  | `relief.lapaz.nabitasan` | —             | ✓               | ✓              |
-| Brgy. Nabitasan BDRRMC  | `alerts.lapaz.nabitasan` | —             | ✓               | ✓              |
-| Iloilo City CDRRMO      | `alerts.citywide`        | ✓             | ✓               | ✓              |
+| Publishers | Topic | Jaro Resident | La Paz Resident | City Volunteer |
+| --- | --- | --- | --- | --- |
+| Jaro BDRRMC, Iloilo CDRRMO | `alerts.jaro.tabuc_suba` | ✓ | — | ✓ |
+| La Paz BDRRMC, Iloilo CDRRMO | `alerts.lapaz.nabitasan` | — | ✓ | ✓ |
+| Iloilo CDRRMO | `alerts.citywide` | ✓ | ✓ | ✓ |
 
-Relief topics carry distribution schedules, locations, and availability. Alert topics carry disaster warnings, evacuation instructions, and advisories. Each column shows a profile's default subscriptions.
+Alert topics carry disaster warnings, evacuation instructions, and advisories. Each resident column shows a profile's default subscriptions.
 
 ## How it will work
 
@@ -79,34 +77,29 @@ Run these commands in separate terminals from the project root.
    python backend/web_server.py
    ```
 
-3. Open [the dashboard](http://127.0.0.1:8000/). Each publisher starts on its default alerts topic. Use **Publish to** to pick an enabled destination. Expand **Manage publishing topics** to check or clear any of the five topics for that publisher.
+3. Open [the dashboard](http://127.0.0.1:8000/). Use **Publish to** to choose an enabled alert topic. Expand **Manage publishing topics** to check or clear the topics available to that publisher.
 
 The default address is `127.0.0.1:8765`. All programs accept `--host` and `--port`. For a classroom LAN demo, start the broker with `--host 0.0.0.0` and point clients at the broker computer's LAN IP address. The broker accepts `--database path/to/file.db`; its default is `relief.db` in the current directory.
 
 ## Publisher topic updates
 
-- The five topics in the subscription matrix are available from each publisher's **Manage publishing topics** panel. Each publisher starts with the topics assigned to it in the matrix.
-- The **Publish to** dropdown starts on the publisher's alerts topic, marks preset topics **Default**, and shows the exact broker topic key beneath the selection. The settings panel starts collapsed and displays the enabled-topic count.
-- Topic changes apply independently to each publisher and survive browser refreshes while the web server runs. Restarting the web server restores the defaults. The broker still routes publications by the exact topic and each resident's subscriptions.
+Jaro and La Paz can publish to their own alert topics. Iloilo CDRRMO can publish to all three, with **Citywide · Alerts** selected by default. All allowed topics start enabled. Changes to enabled topics last until the web server restarts.
 
 ### Testing notes
 
-The HTTP and TCP broker checks covered all five routes, per-publisher toggles, rejection of disabled and unknown topics, and clearing every enabled topic. JavaScript checks covered the default selection and badge, dropdown updates, the submitted topic key, and the disabled Publish button when the list is empty.
-
 | Browser demo check | Expected result |
 | --- | --- |
-| Open the dashboard after restarting the web server. | The three panels select Tabuc Suba alerts, Nabitasan alerts, and Citywide alerts, respectively. Each displays a **Default** badge. The collapsed panels show 2, 2, and 1 enabled topics. |
-| In the Citywide panel, enable **Tabuc Suba · Relief**, choose it in **Publish to**, and publish a demo notice after the residents are online. | The topic preview shows `relief.jaro.tabuc_suba`. Jaro Resident and City Volunteer receive the notice. |
-| Clear **Tabuc Suba · Relief** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts**. The Jaro and La Paz publisher settings stay as they were. |
-| Clear every topic for the Citywide publisher, then re-enable **Citywide · Alerts**. | The dropdown and **Publish to Broker** button are disabled while the list is empty. Re-enabling the topic restores both controls. |
+| Open the dashboard after restarting the web server. | The Jaro and La Paz publisher panels each show one enabled topic. The Citywide panel shows three, with **Citywide · Alerts** marked as the default selection. |
+| Publish to **Tabuc Suba · Alerts** from the Citywide panel. | With default subscriptions, Jaro Resident and City Volunteer receive the notice. |
+| Clear **Tabuc Suba · Alerts** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts** if that topic is enabled. |
 
 ## Subscriber behavior
 
-In each resident panel, expand **Manage subscriptions** to check or clear any of the five topics. A **Default** badge identifies the profile's starting topics from the subscription matrix, even after a resident clears one. The **Subscribed** list and **Routing Table** show the active choices.
+In each resident panel, expand **Manage subscriptions** to check or clear any of the three alert topics. A **Default** badge identifies the profile's starting topics from the subscription matrix, even after a resident clears one. The **Subscribed** list and **Routing Table** show the active choices.
 
 The broker saves changes under the resident's stable ID in SQLite. It applies the defaults on the first connection and keeps later choices, including an empty subscription list, across reconnects and restarts. Changes affect future publications. Previously queued notices continue through normal delivery and acknowledgment.
 
-To test dynamic routing, check `relief.lapaz.nabitasan` in the Jaro resident panel and publish a new notice to that topic from the La Paz publisher. With all three residents online and their other choices at the defaults, all three receive it. Clear that topic for Jaro and publish a second notice. Only La Paz Resident and City Volunteer should receive the second notice.
+To test dynamic routing, check `alerts.lapaz.nabitasan` in the Jaro resident panel and publish a new notice to that topic from the La Paz publisher. With all three residents online and their other choices at the defaults, all three receive it. Clear that topic for Jaro and publish a second notice. Only La Paz Resident and City Volunteer should receive the second notice.
 
 ## Source guide and verification
 

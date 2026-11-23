@@ -14,7 +14,7 @@ from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from protocol import DEFAULT_HOST, DEFAULT_PORT, encode, receive
-from subscription_preferences import CITYWIDE_TOPICS, JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
+from subscription_preferences import JARO_TOPICS, LA_PAZ_TOPICS, PROFILES, TOPICS
 
 HTTP_PORT = 8000
 BACKEND = Path(__file__).resolve().parent         
@@ -22,11 +22,11 @@ FRONTEND = BACKEND.parent / "frontend"
 BROKER_DB = BACKEND.parent / "database" / "broker.db"         
 PRIORITIES = ("CRITICAL", "WARNING", "ADVISORY")
 
-# Publisher key -> (name shown to residents, default demo topics).
+# The barangay publishers cover their own areas. Iloilo CDRRMO covers all three topics.
 PUBLISHERS = {
-    "jaro": ("Brgy. Tabuc Suba BDRRMC", JARO_TOPICS),
-    "lapaz": ("Brgy. Nabitasan BDRRMC", LA_PAZ_TOPICS),
-    "citywide": ("Iloilo City CDRRMO", CITYWIDE_TOPICS),
+    "jaro": ("Jaro BDRRMC", JARO_TOPICS),
+    "lapaz": ("La Paz BDRRMC", LA_PAZ_TOPICS),
+    "citywide": ("Iloilo CDRRMO", TOPICS),
 }
 
 # resident panel on the dashboard -> subscriber profile
@@ -34,8 +34,8 @@ RESIDENTS = {"a": "jaro-resident", "b": "la-paz-resident", "c": "city-volunteer"
 
 # Shared state. The HTTP threads read it, the listener threads write it.
 lock = threading.RLock()
-# Demo changes last until the web server restarts. Residents keep their own subscriptions.
-enabled_topics = {key: set(defaults) for key, (_, defaults) in PUBLISHERS.items()}
+# The demo checkboxes can narrow these permissions until the web server restarts.
+enabled_topics = {key: set(topics) for key, (_, topics) in PUBLISHERS.items()}
 online = {key: False for key in RESIDENTS}
 inbox = {key: [] for key in RESIDENTS}  # newest message first
 published = []                          # newest publication first
@@ -67,23 +67,17 @@ def connect(hello):
 # ======= publishing =======================================
 
 def publisher_topic_settings():
-    """Return the catalog, publisher presets, and current enabled selections."""
     with lock:
         return {
-            "topics": TOPICS,
-            "defaults": {key: defaults for key, (_, defaults) in PUBLISHERS.items()},
-            "enabled": {
-                key: [topic for topic in TOPICS if topic in selected]
-                for key, selected in enabled_topics.items()
-            },
+            "allowed": {key: topics for key, (_, topics) in PUBLISHERS.items()},
+            "enabled": {key: sorted(topics) for key, topics in enabled_topics.items()},
         }
 
 
 def set_publisher_topic(area, topic, enabled):
-    """Update one publisher's demo selection without changing its presets."""
     if not isinstance(area, str) or area not in PUBLISHERS:
         raise ValueError("Unknown publisher")
-    if topic not in TOPICS or not isinstance(enabled, bool):
+    if topic not in PUBLISHERS[area][1] or not isinstance(enabled, bool):
         raise ValueError("Invalid topic setting")
     with lock:
         selected = enabled_topics[area]
@@ -91,14 +85,13 @@ def set_publisher_topic(area, topic, enabled):
             selected.add(topic)
         else:
             selected.discard(topic)
-        return {"enabled": [topic for topic in TOPICS if topic in selected]}
+        return {"enabled": sorted(selected)}
 
 
 def publish(area, topic, title, message, priority):
-    # Check the current server setting even if the browser has an older dropdown.
+    if not isinstance(area, str) or area not in PUBLISHERS or topic not in PUBLISHERS[area][1]:
+        raise ValueError("This publisher cannot post to that topic")
     with lock:
-        if not isinstance(area, str) or area not in enabled_topics or topic not in TOPICS:
-            raise ValueError("Unknown publisher or topic")
         if topic not in enabled_topics[area]:
             raise ValueError("This topic is disabled for the publisher")
     if priority not in PRIORITIES:

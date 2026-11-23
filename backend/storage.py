@@ -44,7 +44,7 @@ class Storage:
     def subscribe(self, subscriber_id, topics, *, initialize=False):
         with self.db:
             if initialize:
-                # Remember initialization even when the resident later clears every topic.
+                # Record that the defaults were applied so an empty list survives reconnecting.
                 cursor = self.db.execute(
                     "INSERT OR IGNORE INTO initialized_subscriptions VALUES (?)",
                     (subscriber_id,),
@@ -57,6 +57,7 @@ class Storage:
             )
 
     def unsubscribe(self, subscriber_id, topic):
+        # Stop matching future alerts. Copies already queued still need an ACK.
         with self.db:
             self.db.execute(
                 "DELETE FROM subscriptions WHERE subscriber_id = ? AND topic = ?",
@@ -66,7 +67,7 @@ class Storage:
     def publish(self, topic, publisher, body):
         message_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
-        # One transaction queues every recipient before the publisher gets OK.
+        # Match the exact topic and queue each recipient before confirming the publish.
         with self.db:
             cursor = self.db.execute("""
                 INSERT INTO pending

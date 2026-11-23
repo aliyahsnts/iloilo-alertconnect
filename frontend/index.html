@@ -49,7 +49,7 @@
               <div class="form-group">
                 <label for="jaro-role">Publishing as</label>
                 <select id="jaro-role" name="publisher" class="form-control">
-                  <option value="jaro">Brgy. Tabuc Suba BDRRMC</option>
+                  <option value="jaro">Jaro BDRRMC</option>
                 </select>
               </div>
 
@@ -148,7 +148,7 @@
               <div class="form-group">
                 <label for="lapaz-role">Publishing as</label>
                 <select id="lapaz-role" name="publisher" class="form-control">
-                  <option value="lapaz">Brgy. Nabitasan BDRRMC</option>
+                  <option value="lapaz">La Paz BDRRMC</option>
                 </select>
               </div>
 
@@ -255,7 +255,7 @@
                   name="publisher"
                   class="form-control"
                 >
-                  <option value="citywide">Iloilo City CDRRMO</option>
+                  <option value="citywide">Iloilo CDRRMO</option>
                 </select>
               </div>
 
@@ -575,8 +575,8 @@
         citywide: "Citywide",
       };
       const topicArea = (topic) => topic.split(".")[1];
-      const topicLabel = (topic) =>
-        AREA_NAMES[topicArea(topic)] + (topic.startsWith("relief.") ? " · Relief" : " · Alerts");
+      // Each option pairs a readable label with the exact topic key sent to the broker.
+      const topicLabel = (topic) => AREA_NAMES[topicArea(topic)] + " · Alerts";
       const publisherSettings = fetch("/api/publisher-topics").then(async (response) => {
         if (!response.ok) throw new Error("Could not load publishing topics");
         return response.json();
@@ -593,12 +593,11 @@
         const publishButton = form.querySelector('[type="submit"]');
         const notice = form.querySelector("[data-publish-notice]");
         let enabledTopics = [];
-        let defaultTopics = [];
         let sending = false;
 
         function updatePreview() {
           preview.textContent = topicPicker.value || "Enable a topic to publish";
-          defaultBadge.hidden = !defaultTopics.includes(topicPicker.value);
+          defaultBadge.hidden = topicPicker.value !== preferredTopic;
           publishButton.disabled = sending || !topicPicker.value || controls.disabled;
         }
 
@@ -607,35 +606,31 @@
           const options = enabledTopics.map((topic) => new Option(topicLabel(topic), topic));
           topicPicker.replaceChildren(...(options.length ? options : [new Option("No topics enabled", "")]));
           // Keep the current choice when enabled. Fall back to a preset when it is cleared.
-          const selected = [previousTopic, preferredTopic, ...defaultTopics].find((topic) =>
-            enabledTopics.includes(topic),
-          );
-          if (selected) topicPicker.value = selected;
+          if (enabledTopics.includes(previousTopic)) topicPicker.value = previousTopic;
+          else if (enabledTopics.includes(preferredTopic)) topicPicker.value = preferredTopic;
           topicPicker.disabled = enabledTopics.length === 0;
           topicCount.textContent = enabledTopics.length + " enabled";
           updatePreview();
         }
 
-        publisherSettings.then(({ topics, defaults, enabled }) => {
-          defaultTopics = defaults[area];
+        publisherSettings.then(({ allowed, enabled }) => {
           enabledTopics = enabled[area];
-          const topicInputs = new Map();
-          for (const topic of topics) {
+          for (const topic of allowed[area]) {
             const label = document.createElement("label");
             const box = document.createElement("input");
             const name = document.createElement("span");
             box.type = "checkbox";
+            box.value = topic;
             box.checked = enabledTopics.includes(topic);
             name.textContent = topicLabel(topic);
             label.append(box, name);
-            if (defaultTopics.includes(topic)) {
+            if (topic === preferredTopic) {
               const badge = document.createElement("span");
               badge.className = "default-topic";
               badge.textContent = "Default";
               label.append(badge);
             }
             controls.appendChild(label);
-            topicInputs.set(topic, box);
             box.addEventListener("change", async function () {
               const wanted = box.checked;
               // Wait for the server before rebuilding the choices or allowing a publish.
@@ -650,8 +645,8 @@
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error);
                 enabledTopics = result.enabled;
-                for (const [key, input] of topicInputs) {
-                  input.checked = enabledTopics.includes(key);
+                for (const input of controls.querySelectorAll("input")) {
+                  input.checked = enabledTopics.includes(input.value);
                 }
                 if (!sending) notice.textContent = "";
               } catch (error) {
@@ -675,12 +670,10 @@
 
         form.querySelector(".demo-fill").addEventListener("click", function () {
           const target = AREA_NAMES[topicArea(topicPicker.value) || area];
-          const relief = topicPicker.value.startsWith("relief.");
-          form.elements.title.value = (relief ? "Relief pickup: " : "Flood warning: ") + target;
-          form.elements.message.value = relief
-            ? "Demo relief distribution begins at 9 AM at the barangay hall."
-            : "Water levels are rising. Follow official evacuation and safety instructions.";
-          form.elements.priority.value = relief ? "ADVISORY" : "WARNING";
+          form.elements.title.value = "Flood warning: " + target;
+          form.elements.message.value =
+            "Water levels are rising. Follow official evacuation and safety instructions.";
+          form.elements.priority.value = "WARNING";
         });
 
         form.addEventListener("submit", async function (event) {
