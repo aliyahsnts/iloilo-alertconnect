@@ -27,9 +27,6 @@
             ><input type="checkbox" id="persistence" checked disabled /> SQLite
             persistence</label
           >
-          <button class="btn" type="button" data-requires-backend>
-            Restart Broker
-          </button>
         </div>
       </div>
     </header>
@@ -381,8 +378,13 @@
                 Queued at broker: <span id="resident-a-queued">—</span>
               </p>
               <div class="resident-options">
-                <button class="btn" type="button" data-requires-backend>
-                  Disconnect / Reconnect
+                <button
+                  class="btn"
+                  type="button"
+                  id="resident-a-connection"
+                  data-connection="a"
+                >
+                  Disconnect
                 </button>
                 <label
                   ><input
@@ -392,6 +394,16 @@
                   />
                   Drop ACKs</label
                 >
+              </div>
+              <div class="queue-box">
+                <p class="queue-title">
+                  Waiting in broker queue (<span id="resident-a-queue-count"
+                    >0</span
+                  >)
+                </p>
+                <ul class="queue-list" id="resident-a-queue">
+                  <li class="queue-empty">Queue is empty.</li>
+                </ul>
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-a-topics">—</span>
@@ -429,8 +441,13 @@
                 Queued at broker: <span id="resident-b-queued">—</span>
               </p>
               <div class="resident-options">
-                <button class="btn" type="button" data-requires-backend>
-                  Disconnect / Reconnect
+                <button
+                  class="btn"
+                  type="button"
+                  id="resident-b-connection"
+                  data-connection="b"
+                >
+                  Disconnect
                 </button>
                 <label
                   ><input
@@ -440,6 +457,16 @@
                   />
                   Drop ACKs</label
                 >
+              </div>
+              <div class="queue-box">
+                <p class="queue-title">
+                  Waiting in broker queue (<span id="resident-b-queue-count"
+                    >0</span
+                  >)
+                </p>
+                <ul class="queue-list" id="resident-b-queue">
+                  <li class="queue-empty">Queue is empty.</li>
+                </ul>
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-b-topics">—</span>
@@ -479,8 +506,13 @@
                 Queued at broker: <span id="resident-c-queued">—</span>
               </p>
               <div class="resident-options">
-                <button class="btn" type="button" data-requires-backend>
-                  Disconnect / Reconnect
+                <button
+                  class="btn"
+                  type="button"
+                  id="resident-c-connection"
+                  data-connection="c"
+                >
+                  Disconnect
                 </button>
                 <label
                   ><input
@@ -490,6 +522,16 @@
                   />
                   Drop ACKs</label
                 >
+              </div>
+              <div class="queue-box">
+                <p class="queue-title">
+                  Waiting in broker queue (<span id="resident-c-queue-count"
+                    >0</span
+                  >)
+                </p>
+                <ul class="queue-list" id="resident-c-queue">
+                  <li class="queue-empty">Queue is empty.</li>
+                </ul>
               </div>
               <p class="subscriptions">
                 Subscribed: <span id="resident-c-topics">—</span>
@@ -731,20 +773,33 @@
         });
       });
 
-      // Buttons for features the backend doesn't have yet.
-      document
-        .querySelectorAll("[data-requires-backend]")
-        .forEach(function (button) {
-          button.addEventListener("click", function () {
-            const label = button.textContent;
-            button.textContent = "Not built yet";
-            button.disabled = true;
-            setTimeout(function () {
-              button.textContent = label;
-              button.disabled = false;
-            }, 1500);
-          });
+      // Disconnect / Reconnect: really closes (or reopens) this resident's broker connection.
+      // While it is offline, the broker keeps its alerts in the durable SQLite queue.
+      document.querySelectorAll("[data-connection]").forEach(function (button) {
+        button.addEventListener("click", async function () {
+          const reconnect = button.dataset.paused === "true";
+          button.disabled = true; // ui_monitor.js won't relabel it while the request is in flight
+          try {
+            const response = await fetch("/api/connection", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                resident: button.dataset.connection,
+                connected: reconnect,
+              }),
+            });
+            const result = await response.json();
+            if (!response.ok) {
+              throw new Error(result.error);
+            }
+          } catch (error) {
+            console.error("Connection not changed:", error);
+          } finally {
+            button.disabled = false;
+            setTimeout(refreshMonitor, 600); // give the resident a moment to (dis)connect
+          }
         });
+      });
     </script>
   </body>
 </html>

@@ -110,11 +110,48 @@ function displayResidents(data) {
   for (const [key, subscriberId] of Object.entries(SUBSCRIBERS)) {
     const messages = data.inbox[key];
 
+    const paused = data.paused && data.paused[key];
     setText(
       `resident-${key}-status`,
-      data.subscribers[key] ? "Online" : "Offline",
+      data.subscribers[key] ? "Online" : paused ? "Disconnected" : "Offline",
     );
-    setText(`resident-${key}-received`, messages.length);
+
+    // Disconnect / Reconnect button follows the server's state.
+    const connButton = document.getElementById(`resident-${key}-connection`);
+    if (connButton && !connButton.disabled) {
+      connButton.dataset.paused = paused ? "true" : "false";
+      connButton.textContent = paused ? "Reconnect" : "Disconnect";
+    }
+
+    // Messages still stored at the broker for this resident (not yet ACKed).
+    const queue = (data.queue_items && data.queue_items[key]) || [];
+    const inInbox = new Set(messages.map((m) => m.message_id));
+    const list = document.getElementById(`resident-${key}-queue`);
+    setText(`resident-${key}-queue-count`, data.queued_by_subscriber[key]);
+    list.innerHTML = "";
+    if (queue.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "queue-empty";
+      empty.textContent = "Queue is empty.";
+      list.append(empty);
+    }
+    for (const item of queue) {
+      const li = document.createElement("li");
+      // Delivered but not ACKed (Drop ACKs) vs. never delivered (resident offline).
+      const state = inInbox.has(item.message_id)
+        ? "delivered, waiting for ACK"
+        : "not delivered yet";
+      li.textContent =
+        item.message_id.slice(0, 8) +
+        " · " +
+        splitBody(item.body).title +
+        " · " +
+        new Date(item.created_at).toLocaleTimeString() +
+        " — " +
+        state;
+      list.append(li);
+    }
+    setText(`resident-${key}-received`, data.received_by_subscriber[key]);
     setText(`resident-${key}-queued`, data.queued_by_subscriber[key]);
 
     // Keep the Drop ACKs box in step with the server (e.g. after a page reload).

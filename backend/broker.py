@@ -14,7 +14,7 @@ RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
 DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
-storage.remove_unknown_topics(TOPICS)  # drops old relief.* topic rows from earlier runs
+storage.remove_unknown_topics(TOPICS)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
@@ -86,6 +86,9 @@ async def process(command, writer, session):
             session["id"] = subscriber_id
             online[subscriber_id] = writer
             sent.pop(subscriber_id, None)  # new connection: resend everything unacked
+            backlog = storage.count_pending(subscriber_id)
+            print(f"{subscriber_id} connected"
+                  + (f": catching up on {backlog} queued message(s)" if backlog else ""))
         else:
             raise ValueError("role must be publisher or subscriber")
         await send(writer, {"type": "READY"})
@@ -126,7 +129,10 @@ async def process(command, writer, session):
             attempts.pop((session["id"], message_id), None)
             print(f"ACK from {session['id']} for {message_id[:8]}: removed from queue")
             # echo the ID so the subscriber can see which message the broker released
-            return await send(writer, {"type": "ACK_OK", "message_id": message_id})
+            await send(writer, {"type": "ACK_OK", "message_id": message_id})
+            # Catch-up: pending() sends 50 at a time, so each ACK lets the next queued one out.
+            await notify(session["id"])
+            return
         await send(writer, {"type": kind + "_OK"})
 
     else:
@@ -150,6 +156,7 @@ async def handle_client(reader, writer):
         # only remove this connection, not a newer one with the same ID
         if session.get("role") == "subscriber" and online.get(session["id"]) is writer:
             del online[session["id"]]
+            print(f"{session['id']} disconnected: new messages will wait in its queue")
         writer.close()
 
 async def main():

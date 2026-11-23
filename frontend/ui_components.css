@@ -395,6 +395,35 @@ main {
   margin-top: 7px;
 }
 
+/* Broker queue list (per resident) */
+.queue-box {
+  border: 1px solid var(--border-color);
+  background: var(--surface-2);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.queue-title {
+  margin: 0 0 4px;
+  font-weight: bold;
+}
+
+.queue-list {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 110px;
+  overflow-y: auto;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.queue-empty {
+  list-style: none;
+  margin-left: -18px;
+  color: var(--secondary-text);
+  font-family: var(--font-family);
+}
+
 /* Resident Notifications */
 .inbox {
   max-height: 320px;

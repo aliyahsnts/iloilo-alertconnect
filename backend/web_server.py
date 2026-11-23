@@ -42,10 +42,29 @@ logs = deque(maxlen=70)
 # like an ACK lost on the network. The broker should keep resending it.
 drop_acks = {key: False for key in RESIDENTS}
 stats = {"received": 0, "acks_sent": 0, "duplicates": 0}
+# Disconnect / Reconnect: True while the user has taken a resident offline.
+# Its socket is really closed, so the broker sees it leave and queues its messages.
+paused = {key: False for key in RESIDENTS}
+socks = {}  # key -> the resident's live socket, so Disconnect can close it
 
 def log(text):
     with lock:
         logs.append(datetime.now().strftime("%H:%M:%S  ") + text)
+
+def read_broker_db(query, args=()):
+    """Read-only look at the broker's SQLite file (queues and subscriptions live there)."""
+    db = sqlite3.connect(BROKER_DB.as_uri() + "?mode=ro", uri=True)
+    try:
+        return db.execute(query, args).fetchall()
+    finally:
+        db.close()
+
+def queued_for(subscriber_id):
+    try:
+        return read_broker_db("SELECT COUNT(*) FROM pending WHERE subscriber_id = ?",
+                              (subscriber_id,))[0][0]
+    except sqlite3.Error:
+        return 0
 
 def connect(hello):
     """Open a connection to the broker and say HELLO. receive() raises if the broker refuses."""
@@ -90,13 +109,23 @@ def listen(key):
     hello = {"type": "HELLO", "role": "subscriber", "subscriber_id": subscriber_id,
              "topics": list(PROFILES[RESIDENTS[key]][1])}
     while True:
+        with lock:
+            stay_offline = paused[key]
+        if stay_offline:
+            time.sleep(0.5)  # wait for the Reconnect button
+            continue
         try:
+            backlog = queued_for(subscriber_id)  # messages stored while it was away
             sock, stream = connect(hello)
             with sock, stream:
                 sock.settimeout(None)  # wait for messages as long as needed
                 with lock:
+                    if paused[key]:  # Disconnect was pressed while we were connecting
+                        raise ConnectionError("disconnect requested")
+                    socks[key] = sock
                     online[key] = True
-                log(f"{subscriber_id} connected")
+                log(f"{subscriber_id} connected"
+                    + (f": catching up on {backlog} queued message(s)" if backlog else ""))
 
                 while True:
                     msg = receive(stream)
@@ -134,10 +163,15 @@ def listen(key):
 
         except (OSError, ValueError) as error:  # broker down, connection lost, or bad frame
             with lock:
-                if online[key]:
-                    log(f"{subscriber_id} disconnected: {error}")
-                online[key] = False
-            time.sleep(2)  # then try to reconnect
+                socks.pop(key, None)
+                was_online, online[key] = online[key], False
+                by_user = paused[key]
+            if was_online:
+                log(f"{subscriber_id} disconnected (Disconnect pressed): "
+                    "new alerts will wait in its broker queue" if by_user
+                    else f"{subscriber_id} disconnected: {error}")
+            if not by_user:
+                time.sleep(2)  # then try to reconnect automatically
 
 def set_drop_acks(key, enabled):
     if key not in RESIDENTS or not isinstance(enabled, bool):
@@ -147,19 +181,41 @@ def set_drop_acks(key, enabled):
     log(f"web-{RESIDENTS[key]}: Drop ACKs {'ON' if enabled else 'OFF'}")
     return {"resident": key, "drop_acks": enabled}
 
+def set_connection(key, connected):
+    if key not in RESIDENTS or not isinstance(connected, bool):
+        raise ValueError("Unknown resident or invalid setting")
+    with lock:
+        paused[key] = not connected
+        sock = socks.get(key)
+    if not connected and sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)  # wakes the listener thread, which then closes it
+        except OSError:
+            pass
+    return {"resident": key, "connected": connected}
+
 # ======= monitor data =======================================
 
 def snapshot():
     # Queue sizes and subscriptions live in the broker's database, so read them from there.
     queued = {}
     routing = {topic: [] for topic in TOPICS}
+    queue_items = {key: [] for key in RESIDENTS}  # what is waiting in each resident's broker queue
+    key_for = {"web-" + profile: key for key, profile in RESIDENTS.items()}
     try:
-        db = sqlite3.connect(BROKER_DB.as_uri() + "?mode=ro", uri=True)
-        queued = dict(db.execute("SELECT subscriber_id, COUNT(*) FROM pending GROUP BY subscriber_id"))
-        for topic, subscriber_id in db.execute("SELECT topic, subscriber_id FROM subscriptions"):
+        for subscriber_id, message_id, topic, body, created_at in read_broker_db(
+            "SELECT subscriber_id, message_id, topic, body, created_at FROM pending "
+            "WHERE subscriber_id LIKE 'web-%' ORDER BY sequence"
+        ):
+            key = key_for.get(subscriber_id)
+            if key and len(queue_items[key]) < 20:
+                queue_items[key].append({"message_id": message_id, "topic": topic,
+                                         "body": body, "created_at": created_at})
+        queued = dict(read_broker_db(
+            "SELECT subscriber_id, COUNT(*) FROM pending GROUP BY subscriber_id"))
+        for topic, subscriber_id in read_broker_db("SELECT topic, subscriber_id FROM subscriptions"):
             if topic in routing:
                 routing[topic].append(subscriber_id)
-        db.close()
     except sqlite3.Error:
         pass  # broker hasn't created broker.db yet
 
@@ -168,6 +224,8 @@ def snapshot():
         received, acks = stats["received"], stats["acks_sent"]
         return {
             "drop_acks": dict(drop_acks),
+            "paused": dict(paused),
+            "queue_items": queue_items,
             "duplicates_dropped": stats["duplicates"],
             "ack_rate": f"{100 * acks / received:.0f}% ({acks}/{received})" if received else None,
             "running": connected > 0,
@@ -178,7 +236,8 @@ def snapshot():
             "delivered_messages": sum(len(messages) for messages in inbox.values()),
             "subscribers": dict(online),
             "queued_by_subscriber": {key: queued.get("web-" + p, 0) for key, p in RESIDENTS.items()},
-            "inbox": {key: messages[:40] for key, messages in inbox.items()},
+            "received_by_subscriber": {key: len(messages) for key, messages in inbox.items()},
+            "inbox": {key: messages[:40] for key, messages in inbox.items()},  # newest 40 shown
             "publications": published[:40],
             "routing": routing,
             "logs": list(logs),
@@ -211,12 +270,14 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publish", "/api/drop-acks"):
+        if self.path not in ("/api/publish", "/api/drop-acks", "/api/connection"):
             return self.send_json({"error": "Unknown endpoint"}, 404)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if self.path == "/api/drop-acks":
                 return self.send_json(set_drop_acks(data.get("resident"), data.get("enabled")))
+            if self.path == "/api/connection":
+                return self.send_json(set_connection(data.get("resident"), data.get("connected")))
             self.send_json(publish(data.get("area"), data.get("topic"), data.get("title"),
                                    data.get("message"), data.get("priority", "WARNING")))
         except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR

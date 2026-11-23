@@ -73,6 +73,11 @@ class Storage:
         """, (subscriber_id, limit)).fetchall()
         return [dict(row) for row in rows]
 
+    def count_pending(self, subscriber_id):
+        return self.db.execute(
+            "SELECT COUNT(*) FROM pending WHERE subscriber_id = ?", (subscriber_id,)
+        ).fetchone()[0]
+
     def acknowledge(self, subscriber_id, message_id):
         # An ACK can only remove the copy belonging to this subscriber.
         with self.db:
