@@ -48,8 +48,7 @@ class Dashboard:
     def is_terminal_subscriber(self, subscriber_id):
         return subscriber_id not in {r.subscriber_id for r in self.residents.values()}
 
-    # watch_terminal_clients - log what clients outside the dashboard do: subscribers started with
-    # subscriber.py connecting or disconnecting, and alerts sent with publisher.py.
+    # watch_terminal_clients - log what clients outside the dashboard do: subscribers started with subscriber.py connecting or disconnecting, and alerts sent with publisher.py.
     # the broker records both in its database, so this checks there every second.
     def watch_terminal_clients(self):
         last_position, last_online = None, None

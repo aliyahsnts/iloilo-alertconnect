@@ -1,6 +1,9 @@
 # broker.py
-# this file contains the topic-based message broker. publishers and subscribers connect to it over TCP. it observes at-least-once delivery (a message stays in storage until the subscriber ACKs it, and unacknowledged messages are re-sent every RETRY_SECONDS).
+# this file contains the topic-based message broker. publishers and subscribers connect to it over TCP.
+# it observes at-least-once delivery (a message stays in storage until the subscriber ACKs it,
+# and unacknowledged messages are re-sent every RETRY_SECONDS).
 
+import argparse
 import asyncio
 
 from protocol import DEFAULT_HOST, DEFAULT_PORT, MAX_FRAME_BYTES, decode, encode, required_text
@@ -9,9 +12,7 @@ from subscription_preferences import TOPICS
 
 RETRY_SECONDS = 5  # how long to wait before retrying an alert without an ACK
 
-storage = Storage(DEFAULT_DB_PATH)
-storage.reset_presence()  # the broker just started, so nobody is connected yet
-storage.remove_unknown_topics(TOPICS)  # drops subscriptions and queued copies for topics that no longer exist
+storage = None  # opened when the broker starts, so a test can give it its own database
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
@@ -172,17 +173,24 @@ async def handle_client(reader, writer):
             print(f"{session['id']} disconnected: new messages will wait in its queue")
         writer.close()
 
-async def main():
+async def main(port):
     server = await asyncio.start_server(
-        handle_client, DEFAULT_HOST, DEFAULT_PORT, limit=MAX_FRAME_BYTES + 1
+        handle_client, DEFAULT_HOST, port, limit=MAX_FRAME_BYTES + 1
     )
     asyncio.create_task(retry_loop())
-    print(f"Broker running at {DEFAULT_HOST}:{DEFAULT_PORT}. Press Ctrl+C to stop.")
+    print(f"Broker running at {DEFAULT_HOST}:{port}. Press Ctrl+C to stop.")
     async with server:
         await server.serve_forever()
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run the ReliefConnect message broker.")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--db", default=DEFAULT_DB_PATH, help="database file (default: database/broker.db)")
+    args = parser.parse_args()
+    storage = Storage(args.db)
+    storage.reset_presence()  # the broker just started, so nobody is connected yet
+    storage.remove_unknown_topics(TOPICS)  # drops subscriptions and queued copies for topics that no longer exist
     try:
-        asyncio.run(main())
+        asyncio.run(main(args.port))
     except KeyboardInterrupt:
         print("\nBroker stopped.")
