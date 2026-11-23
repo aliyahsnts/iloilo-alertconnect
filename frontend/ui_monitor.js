@@ -10,7 +10,7 @@ const SUBSCRIBERS = {
 
 const PUBLISHER_AREAS = ["jaro", "lapaz", "citywide"];
 
-// 1. match the HTML element IDs with the backend data names. fields the backend doesn't send yet just stay as blank "—".
+// 1. match the HTML element IDs with the backend data names. a field shows "—" until it has a value.
 const monitorFields = {
   "online-clients": "online_clients",
   "disconnected-clients": "disconnected_clients",
@@ -18,12 +18,7 @@ const monitorFields = {
   "published-messages": "published_messages",
   "delivered-messages": "delivered_messages",
   "ack-rate": "ack_rate",
-  "delivery-latency": "delivery_latency",
   "duplicates-dropped": "duplicates_dropped",
-  "failed-deliveries": "failed_deliveries",
-  "rejected-publications": "rejected_publications",
-  "read-confirmations": "read_confirmations",
-  "broker-uptime": "broker_uptime",
 };
 
 // helpers. textContent is used everywhere so alert text can't inject HTML.
