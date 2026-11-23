@@ -67,39 +67,38 @@ Section numbers refer to [Coulouris et al., _Distributed Systems: Concepts and D
 
 ## Setup and run
 
-Run these PowerShell commands from the project root. Use Python with Tk support for the resident dashboard.
+Run these commands in separate terminals from the project root.
 
-1. Install the dashboard dependency.
-
+1. Start the broker.
    ```powershell
-   python -m pip install -r requirements.txt
+   python backend/broker.py
    ```
 
-2. Start the broker in its own terminal.
-
+2. Start the web dashboard.
    ```powershell
-   python broker.py
+   python backend/web_server.py
    ```
 
-3. Start each resident profile in a separate terminal. Wait for the dashboards to show that they are connected.
-
-   ```powershell
-   python -m subscriber.resident_app jaro-resident
-   python -m subscriber.resident_app la-paz-resident
-   python -m subscriber.resident_app city-volunteer
-   ```
-
-4. Publish a local notice and a citywide notice from another terminal.
-
-   ```powershell
-   $env:PYTHONPATH = 'shared'
-   python publisher/publisher.py --name "Brgy. Tabuc Suba BDRRMC" --topic relief.jaro.tabuc_suba --message "Relief pickup at the barangay hall at 9 AM."
-   python publisher/publisher.py --name "Iloilo City CDRRMO" --topic alerts.citywide --message "Classroom demo citywide advisory."
-   ```
-
-   The Jaro Resident and City Volunteer receive the local notice. All three profiles receive the citywide notice.
+3. Open [the dashboard](http://127.0.0.1:8000/). Each publisher starts on its default alerts topic. Use **Publish to** to pick an enabled destination. Expand **Manage publishing topics** to check or clear any of the five topics for that publisher.
 
 The default address is `127.0.0.1:8765`. All programs accept `--host` and `--port`. For a classroom LAN demo, start the broker with `--host 0.0.0.0` and point clients at the broker computer's LAN IP address. The broker accepts `--database path/to/file.db`; its default is `relief.db` in the current directory.
+
+## Publisher topic updates
+
+- The five topics in the subscription matrix are available from each publisher's **Manage publishing topics** panel. Each publisher starts with the topics assigned to it in the matrix.
+- The **Publish to** dropdown starts on the publisher's alerts topic, marks preset topics **Default**, and shows the exact broker topic key beneath the selection. The settings panel starts collapsed and displays the enabled-topic count.
+- Topic changes apply independently to each publisher and survive browser refreshes while the web server runs. Restarting the web server restores the defaults. The broker still routes publications by the exact topic and each resident's subscriptions.
+
+### Testing notes
+
+The HTTP and TCP broker checks covered all five routes, per-publisher toggles, rejection of disabled and unknown topics, and clearing every enabled topic. JavaScript checks covered the default selection and badge, dropdown updates, the submitted topic key, and the disabled Publish button when the list is empty.
+
+| Browser demo check | Expected result |
+| --- | --- |
+| Open the dashboard after restarting the web server. | The three panels select Tabuc Suba alerts, Nabitasan alerts, and Citywide alerts, respectively. Each displays a **Default** badge. The collapsed panels show 2, 2, and 1 enabled topics. |
+| In the Citywide panel, enable **Tabuc Suba · Relief**, choose it in **Publish to**, and publish a demo notice after the residents are online. | The topic preview shows `relief.jaro.tabuc_suba`. Jaro Resident and City Volunteer receive the notice. |
+| Clear **Tabuc Suba · Relief** in the Citywide panel while it is selected. | The dropdown falls back to **Citywide · Alerts**. The Jaro and La Paz publisher settings stay as they were. |
+| Clear every topic for the Citywide publisher, then re-enable **Citywide · Alerts**. | The dropdown and **Publish to Broker** button are disabled while the list is empty. Re-enabling the topic restores both controls. |
 
 ## Subscriber behavior
 

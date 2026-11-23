@@ -49,29 +49,25 @@
               <div class="form-group">
                 <label for="jaro-role">Publishing as</label>
                 <select id="jaro-role" name="publisher" class="form-control">
-                  <option value="jaro">Jaro BDRRMC</option>
+                  <option value="jaro">Brgy. Tabuc Suba BDRRMC</option>
                 </select>
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="jaro-area">Area</label>
-                  <select id="jaro-area" name="area" class="form-control">
-                    <option value="jaro">Jaro (Brgy. Tabuc Suba)</option>
-                  </select>
+              <div class="publish-destination">
+                <div class="destination-heading">
+                  <label for="jaro-topic">Publish to</label>
+                  <span class="default-topic" data-default-topic>Default</span>
                 </div>
-                <div class="form-group">
-                  <label for="jaro-category">Category</label>
-                  <select id="jaro-category" name="topic" class="form-control">
-                    <!--Removed Relief option for Jaro-->
-                    <option value="alerts.jaro.tabuc_suba">Alerts</option>
-                  </select>
-                </div>
+                <select id="jaro-topic" name="topic" class="form-control"
+                        aria-describedby="jaro-topic-preview" disabled>
+                  <option value="alerts.jaro.tabuc_suba">Tabuc Suba alerts</option>
+                </select>
+                <p class="topic-preview" id="jaro-topic-preview" data-topic>alerts.jaro.tabuc_suba</p>
               </div>
-
-              <p class="topic-preview">
-                Topic: <span data-topic>alerts.jaro.tabuc_suba</span>
-              </p>
+              <details class="publisher-topics">
+                <summary>Manage publishing topics <span data-topic-count></span></summary>
+                <fieldset data-publisher-topics aria-label="Available publishing topics" disabled></fieldset>
+              </details>
 
               <div class="form-group">
                 <label for="jaro-priority">Priority</label>
@@ -106,7 +102,7 @@
               </div>
 
               <div class="actions">
-                <button class="btn grow" type="submit">
+                <button class="btn grow" type="submit" disabled>
                   Publish to Broker
                 </button>
                 <button class="btn demo-fill" type="button">
@@ -152,29 +148,25 @@
               <div class="form-group">
                 <label for="lapaz-role">Publishing as</label>
                 <select id="lapaz-role" name="publisher" class="form-control">
-                  <option value="lapaz">La Paz BDRRMC</option>
+                  <option value="lapaz">Brgy. Nabitasan BDRRMC</option>
                 </select>
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="lapaz-area">Area</label>
-                  <select id="lapaz-area" name="area" class="form-control">
-                    <option value="lapaz">La Paz (Brgy. Nabitasan)</option>
-                  </select>
+              <div class="publish-destination">
+                <div class="destination-heading">
+                  <label for="lapaz-topic">Publish to</label>
+                  <span class="default-topic" data-default-topic>Default</span>
                 </div>
-                <div class="form-group">
-                  <label for="lapaz-category">Category</label>
-                  <select id="lapaz-category" name="topic" class="form-control">
-                    <!--Removed Relief option for La Paz-->
-                    <option value="alerts.lapaz.nabitasan">Alerts</option>
-                  </select>
-                </div>
+                <select id="lapaz-topic" name="topic" class="form-control"
+                        aria-describedby="lapaz-topic-preview" disabled>
+                  <option value="alerts.lapaz.nabitasan">Nabitasan alerts</option>
+                </select>
+                <p class="topic-preview" id="lapaz-topic-preview" data-topic>alerts.lapaz.nabitasan</p>
               </div>
-
-              <p class="topic-preview">
-                Topic: <span data-topic>alerts.lapaz.nabitasan</span>
-              </p>
+              <details class="publisher-topics">
+                <summary>Manage publishing topics <span data-topic-count></span></summary>
+                <fieldset data-publisher-topics aria-label="Available publishing topics" disabled></fieldset>
+              </details>
 
               <div class="form-group">
                 <label for="lapaz-priority">Priority</label>
@@ -213,7 +205,7 @@
               </div>
 
               <div class="actions">
-                <button class="btn grow" type="submit">
+                <button class="btn grow" type="submit" disabled>
                   Publish to Broker
                 </button>
                 <button class="btn demo-fill" type="button">
@@ -263,35 +255,25 @@
                   name="publisher"
                   class="form-control"
                 >
-                  <option value="citywide">Iloilo CDRRMO</option>
+                  <option value="citywide">Iloilo City CDRRMO</option>
                 </select>
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="citywide-area">Area</label>
-                  <select id="citywide-area" name="area" class="form-control">
-                    <!--Changed, Now allows Iloilo CDRRMO as city e=level authority to select where to publish (Citywide, Jaro, or La Paz)-->
-                    <option value="citywide">Citywide</option>
-                    <option value="jaro">Jaro (Brgy. Tabuc Suba)</option>
-                    <option value="lapaz">La Paz (Brgy. Nabitasan)</option>
-                  </select>
+              <div class="publish-destination">
+                <div class="destination-heading">
+                  <label for="citywide-topic">Publish to</label>
+                  <span class="default-topic" data-default-topic>Default</span>
                 </div>
-                <div class="form-group">
-                  <label for="citywide-category">Category</label>
-                  <select
-                    id="citywide-category"
-                    name="topic"
-                    class="form-control"
-                  >
-                    <option value="alerts.citywide">Alerts</option>
-                  </select>
-                </div>
+                <select id="citywide-topic" name="topic" class="form-control"
+                        aria-describedby="citywide-topic-preview" disabled>
+                  <option value="alerts.citywide">Citywide alerts</option>
+                </select>
+                <p class="topic-preview" id="citywide-topic-preview" data-topic>alerts.citywide</p>
               </div>
-
-              <p class="topic-preview">
-                Topic: <span data-topic>alerts.citywide</span>
-              </p>
+              <details class="publisher-topics">
+                <summary>Manage publishing topics <span data-topic-count></span></summary>
+                <fieldset data-publisher-topics aria-label="Available publishing topics" disabled></fieldset>
+              </details>
 
               <div class="form-group">
                 <label for="citywide-priority">Priority</label>
@@ -330,7 +312,7 @@
               </div>
 
               <div class="actions">
-                <button class="btn grow" type="submit">
+                <button class="btn grow" type="submit" disabled>
                   Publish to Broker
                 </button>
                 <button class="btn demo-fill" type="button">
@@ -622,58 +604,125 @@
     <script>
       // Publisher forms: send each alert to web_server.py, which passes it to the broker.
       const AREA_NAMES = {
-        jaro: "Jaro",
-        lapaz: "La Paz",
-        citywide: "Iloilo City",
+        jaro: "Tabuc Suba",
+        lapaz: "Nabitasan",
+        citywide: "Citywide",
       };
-
-      // Available topics for each area, removed relief option for Iloilo CDRRMO
-      const AREA_TOPICS = {
-        citywide: [{ value: "alerts.citywide", label: "Alerts" }],
-        jaro: [{ value: "alerts.jaro.tabuc_suba", label: "Alerts" }],
-        lapaz: [{ value: "alerts.lapaz.nabitasan", label: "Alerts" }],
-      };
-
-      // Update Citywide publisher's category options when the area changes
-      const citywideArea = document.getElementById("citywide-area");
-      const citywideCategory = document.getElementById("citywide-category");
-
-      citywideArea.addEventListener("change", function () {
-        const selectedArea = citywideArea.value;
-
-        citywideCategory.innerHTML = "";
-
-        for (const topic of AREA_TOPICS[selectedArea]) {
-          const option = document.createElement("option");
-          option.value = topic.value;
-          option.textContent = topic.label;
-          citywideCategory.appendChild(option);
-        }
-
-        document.querySelector(
-          '[data-area="citywide"] [data-topic]',
-        ).textContent = citywideCategory.value;
+      const topicArea = (topic) => topic.split(".")[1];
+      const topicLabel = (topic) =>
+        AREA_NAMES[topicArea(topic)] + (topic.startsWith("relief.") ? " · Relief" : " · Alerts");
+      const publisherSettings = fetch("/api/publisher-topics").then(async (response) => {
+        if (!response.ok) throw new Error("Could not load publishing topics");
+        return response.json();
       });
 
       document.querySelectorAll(".publisher-form").forEach(function (form) {
         const area = form.dataset.area;
-        const topic = form.elements.topic;
+        const topicPicker = form.elements.topic;
+        const preferredTopic = topicPicker.value;
+        const controls = form.querySelector("[data-publisher-topics]");
+        const preview = form.querySelector("[data-topic]");
+        const defaultBadge = form.querySelector("[data-default-topic]");
+        const topicCount = form.querySelector("[data-topic-count]");
+        const publishButton = form.querySelector('[type="submit"]');
         const notice = form.querySelector("[data-publish-notice]");
+        let enabledTopics = [];
+        let defaultTopics = [];
+        let sending = false;
 
-        // Show the full topic name for the chosen category.
-        topic.addEventListener("change", function () {
-          form.querySelector("[data-topic]").textContent = topic.value;
+        function updatePreview() {
+          preview.textContent = topicPicker.value || "Enable a topic to publish";
+          defaultBadge.hidden = !defaultTopics.includes(topicPicker.value);
+          publishButton.disabled = sending || !topicPicker.value || controls.disabled;
+        }
+
+        function updateTopics() {
+          const previousTopic = topicPicker.value;
+          const options = enabledTopics.map((topic) => new Option(topicLabel(topic), topic));
+          topicPicker.replaceChildren(...(options.length ? options : [new Option("No topics enabled", "")]));
+          // Keep the current choice when enabled. Fall back to a preset when it is cleared.
+          const selected = [previousTopic, preferredTopic, ...defaultTopics].find((topic) =>
+            enabledTopics.includes(topic),
+          );
+          if (selected) topicPicker.value = selected;
+          topicPicker.disabled = enabledTopics.length === 0;
+          topicCount.textContent = enabledTopics.length + " enabled";
+          updatePreview();
+        }
+
+        publisherSettings.then(({ topics, defaults, enabled }) => {
+          defaultTopics = defaults[area];
+          enabledTopics = enabled[area];
+          const topicInputs = new Map();
+          for (const topic of topics) {
+            const label = document.createElement("label");
+            const box = document.createElement("input");
+            const name = document.createElement("span");
+            box.type = "checkbox";
+            box.checked = enabledTopics.includes(topic);
+            name.textContent = topicLabel(topic);
+            label.append(box, name);
+            if (defaultTopics.includes(topic)) {
+              const badge = document.createElement("span");
+              badge.className = "default-topic";
+              badge.textContent = "Default";
+              label.append(badge);
+            }
+            controls.appendChild(label);
+            topicInputs.set(topic, box);
+            box.addEventListener("change", async function () {
+              const wanted = box.checked;
+              // Wait for the server before rebuilding the choices or allowing a publish.
+              controls.disabled = true;
+              updatePreview();
+              try {
+                const response = await fetch("/api/publisher-topics", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ area, topic, enabled: wanted }),
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error);
+                enabledTopics = result.enabled;
+                for (const [key, input] of topicInputs) {
+                  input.checked = enabledTopics.includes(key);
+                }
+                if (!sending) notice.textContent = "";
+              } catch (error) {
+                box.checked = !wanted;
+                notice.textContent = "Topic setting not changed: " + error.message;
+              } finally {
+                controls.disabled = false;
+                updateTopics();
+              }
+            });
+          }
+          controls.disabled = false;
+          updateTopics();
+        }).catch((error) => {
+          defaultBadge.hidden = true;
+          preview.textContent = "Publishing topics unavailable";
+          notice.textContent = error.message;
         });
 
+        topicPicker.addEventListener("change", updatePreview);
+
         form.querySelector(".demo-fill").addEventListener("click", function () {
-          form.elements.title.value = "Flood warning: " + AREA_NAMES[area];
-          form.elements.message.value =
-            "Water levels are rising. Follow official evacuation and safety instructions.";
-          form.elements.priority.value = "WARNING";
+          const target = AREA_NAMES[topicArea(topicPicker.value) || area];
+          const relief = topicPicker.value.startsWith("relief.");
+          form.elements.title.value = (relief ? "Relief pickup: " : "Flood warning: ") + target;
+          form.elements.message.value = relief
+            ? "Demo relief distribution begins at 9 AM at the barangay hall."
+            : "Water levels are rising. Follow official evacuation and safety instructions.";
+          form.elements.priority.value = relief ? "ADVISORY" : "WARNING";
         });
 
         form.addEventListener("submit", async function (event) {
           event.preventDefault();
+          if (publishButton.disabled) return;
+          const topic = topicPicker.value;
+          sending = true;
+          updatePreview();
           notice.textContent = "Sending...";
           try {
             const response = await fetch("/api/publish", {
@@ -681,7 +730,7 @@
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 area: area,
-                topic: topic.value,
+                topic: topic,
                 priority: form.elements.priority.value,
                 title: form.elements.title.value,
                 message: form.elements.message.value,
@@ -698,6 +747,9 @@
             refreshMonitor(); // from ui_monitor.js, so the new alert shows up right away
           } catch (error) {
             notice.textContent = "Not sent: " + error.message;
+          } finally {
+            sending = false;
+            updatePreview();
           }
         });
       });

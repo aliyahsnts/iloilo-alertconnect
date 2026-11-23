@@ -22,11 +22,11 @@ FRONTEND = BACKEND.parent / "frontend"
 BROKER_DB = BACKEND.parent / "database" / "broker.db"         
 PRIORITIES = ("CRITICAL", "WARNING", "ADVISORY")
 
-# publisher key -> (name shown to residents, topics it is allowed to publish to)
+# Publisher key -> (name shown to residents, default demo topics).
 PUBLISHERS = {
-    "jaro": ("Jaro BDRRMC", JARO_TOPICS),
-    "lapaz": ("La Paz BDRRMC", LA_PAZ_TOPICS),
-    "citywide": ("Iloilo CDRRMO", TOPICS), # TOPICS = every alert topic (Jaro, La Paz, citywide)
+    "jaro": ("Brgy. Tabuc Suba BDRRMC", JARO_TOPICS),
+    "lapaz": ("Brgy. Nabitasan BDRRMC", LA_PAZ_TOPICS),
+    "citywide": ("Iloilo City CDRRMO", CITYWIDE_TOPICS),
 }
 
 # resident panel on the dashboard -> subscriber profile
@@ -34,6 +34,8 @@ RESIDENTS = {"a": "jaro-resident", "b": "la-paz-resident", "c": "city-volunteer"
 
 # Shared state. The HTTP threads read it, the listener threads write it.
 lock = threading.RLock()
+# Demo changes last until the web server restarts. Residents keep their own subscriptions.
+enabled_topics = {key: set(defaults) for key, (_, defaults) in PUBLISHERS.items()}
 online = {key: False for key in RESIDENTS}
 inbox = {key: [] for key in RESIDENTS}  # newest message first
 published = []                          # newest publication first
@@ -57,10 +59,41 @@ def connect(hello):
 
 # ======= publishing =======================================
 
+def publisher_topic_settings():
+    """Return the catalog, publisher presets, and current enabled selections."""
+    with lock:
+        return {
+            "topics": TOPICS,
+            "defaults": {key: defaults for key, (_, defaults) in PUBLISHERS.items()},
+            "enabled": {
+                key: [topic for topic in TOPICS if topic in selected]
+                for key, selected in enabled_topics.items()
+            },
+        }
+
+
+def set_publisher_topic(area, topic, enabled):
+    """Update one publisher's demo selection without changing its presets."""
+    if not isinstance(area, str) or area not in PUBLISHERS:
+        raise ValueError("Unknown publisher")
+    if topic not in TOPICS or not isinstance(enabled, bool):
+        raise ValueError("Invalid topic setting")
+    with lock:
+        selected = enabled_topics[area]
+        if enabled:
+            selected.add(topic)
+        else:
+            selected.discard(topic)
+        return {"enabled": [topic for topic in TOPICS if topic in selected]}
+
+
 def publish(area, topic, title, message, priority):
-    # The broker doesn't check who may post where, so we check it here.
-    if area not in PUBLISHERS or topic not in PUBLISHERS[area][1]:
-        raise ValueError("This publisher cannot post to that topic")
+    # Check the current server setting even if the browser has an older dropdown.
+    with lock:
+        if not isinstance(area, str) or area not in enabled_topics or topic not in TOPICS:
+            raise ValueError("Unknown publisher or topic")
+        if topic not in enabled_topics[area]:
+            raise ValueError("This topic is disabled for the publisher")
     if priority not in PRIORITIES:
         raise ValueError("Invalid priority")
     title, message = str(title or "").strip(), str(message or "").strip()
@@ -208,15 +241,20 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/monitor":
             return self.send_json(snapshot())
+        if self.path == "/api/publisher-topics":
+            return self.send_json(publisher_topic_settings())
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publish", "/api/drop-acks"):
+        if self.path not in ("/api/publish", "/api/drop-acks", "/api/publisher-topics"):
             return self.send_json({"error": "Unknown endpoint"}, 404)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if self.path == "/api/drop-acks":
                 return self.send_json(set_drop_acks(data.get("resident"), data.get("enabled")))
+            if self.path == "/api/publisher-topics":
+                return self.send_json(set_publisher_topic(data.get("area"), data.get("topic"),
+                                                          data.get("enabled")))
             self.send_json(publish(data.get("area"), data.get("topic"), data.get("title"),
                                    data.get("message"), data.get("priority", "WARNING")))
         except (ValueError, AttributeError) as error:  # bad input, or the broker replied ERROR

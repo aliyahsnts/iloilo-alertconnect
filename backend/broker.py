@@ -14,7 +14,7 @@ RETRY_SECONDS = 5 # how long to wait before retrying an alert without an ACK
 
 DB_PATH = Path(__file__).resolve().parent.parent / "database" / "broker.db"
 storage = Storage(DB_PATH)
-storage.remove_unknown_topics(TOPICS)  # drops old relief.* topic rows from earlier runs
+storage.remove_unknown_topics(TOPICS)
 online = {}  # subscriber_id -> writer, for subscribers connected right now
 sent = {}    # subscriber_id -> message_ids already pushed and waiting for an ACK
 sending = {}  # message_id -> subscribers reached before the publish reply
